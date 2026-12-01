@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": { "outDir": "dist-tools" },
+  "include": [],
+  "files": ["src/cli/db-types.ts"]
+}

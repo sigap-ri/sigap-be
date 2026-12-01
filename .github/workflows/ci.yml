@@ -1,0 +1,46 @@
+# CI backend SIGAP RI — aktif setelah pemilik proyek mendorong repo ke GitHub (Claude tidak menjalankan git).
+# Gagal bila: kata terlarang, kontrak OpenAPI tidak valid, lint/typecheck gagal, tipe DB tertinggal dari migrasi,
+# uji unit/e2e gagal, cakupan baris < 85%, kerentanan HIGH di dependensi runtime, atau rahasia bocor ke repo.
+name: ci
+
+on:
+  # Semua branch dan setiap pull request.
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (lint, kontrak, uji)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Kata terlarang, lint OpenAPI, ESLint strict, typecheck, tipe DB = migrasi, uji unit + e2e (Postgres asli) + cakupan.
+      - run: npm run check
+      # Kerentanan HIGH di dependensi runtime menggagalkan build; dependensi alat pengembangan hanya dilaporkan.
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --audit-level=high || true
+
+  security:
+    name: Pemindaian keamanan (rahasia & pola kode)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      # Rahasia (token, kunci, kata sandi) di seluruh riwayat repo.
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Pola kerentanan umum di kode TypeScript (injeksi, kripto lemah, dsb.). Sementara hanya laporan; jadikan wajib
+      # dengan menghapus continue-on-error setelah hasil pertama ditinjau.
+      - name: Semgrep
+        continue-on-error: true
+        run: docker run --rm -v "$PWD:/src" semgrep/semgrep:1.100.0 semgrep scan --config p/default --config p/typescript --error --metrics=off /src/src

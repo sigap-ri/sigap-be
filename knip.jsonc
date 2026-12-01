@@ -1,0 +1,14 @@
+// Pemeriksa dead code (`npm run check:unused`, bagian dari `npm run check`): file, ekspor, dan dependensi yang tidak
+// dipakai membuat build gagal. Ekspor yang hanya dipakai di dalam filenya sendiri sebaiknya tidak di-export.
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Titik masuk selain yang dikenali plugin NestJS/Jest: server, skrip CLI (`node dist/cli/*.js` di package.json),
+  // dan skrip pemeriksa.
+  "entry": ["src/main.ts", "src/cli/*.ts", "scripts/*.mjs"],
+  "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.mjs"],
+  // Dihasilkan kysely-codegen dari migrasi (`npm run db:types`); tidak diedit tangan.
+  "ignore": ["src/db/types.ts"],
+  // kysely-codegen dijalankan lewat path bin-nya (src/cli/db-types.ts), bukan diimpor.
+  // multer dipakai lewat @nestjs/platform-express (FilesInterceptor); dipin di package.json untuk "overrides" keamanan.
+  "ignoreDependencies": ["kysely-codegen", "multer"]
+}

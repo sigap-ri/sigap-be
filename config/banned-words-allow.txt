@@ -1,0 +1,7 @@
+# Pengecualian sempit untuk pola kata terlarang: HANYA nama API pihak ketiga yang tidak bisa diganti.
+# Satu identifier persis per baris; dibuang dari baris sebelum pola di banned-words.txt dicocokkan.
+# Nama milik proyek (fungsi, field, string) tetap dilarang (CLAUDE.md » Aturan produk).
+# @node-rs/argon2: pencocokan hash kata sandi user (src/security/passwords.ts).
+argon2.verify
+# kysely-codegen CLI: flag pemeriksa tipe DB tidak tertinggal dari migrasi (src/cli/db-types.ts).
+'--verify'

@@ -1,0 +1,25 @@
+# ---- Rahasia & kredensial (JANGAN pernah di-commit) ----
+# Konfigurasi server (kecuali contoh tanpa nilai) dan file service account Firebase
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*service-account*.json
+firebase-adminsdk-*.json
+
+# ---- Hasil build, uji, dan data lokal ----
+node_modules/
+dist/
+dist-tools/
+coverage/
+# Postgres tertanam, kunci lokal dev, file unggahan lokal, log dev (npm run dev / uji)
+.data/
+
+# ---- Alat AI, editor, OS ----
+.claude/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

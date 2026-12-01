@@ -1,0 +1,8 @@
+# Pola kata terlarang (regex, satu per baris, tanpa membedakan huruf besar). Dibaca `npm run check:words`.
+# Salinan dari repo frontend (config/banned-words.txt) — keduanya harus sama; ubah di kedua repo sekaligus.
+# Ditulis dengan kelas karakter supaya file ini sendiri tidak cocok dengan polanya.
+# Sumber aturan: design/daftar-kesepakatan.md #14 (repo frontend), CLAUDE.md » Aturan produk.
+ver[i]fied
+ver[i]fy
+ver[i]fies
+ter[v]erifikasi

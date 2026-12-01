@@ -1,0 +1,713 @@
+openapi: 3.1.0
+info:
+  title: SIGAP RI API — Fase 1
+  version: 1.0.0
+  description: |
+    Kontrak mesin untuk "API Docs Sigap RI — Fase 1" (Documentation/). Semua respons sukses berbentuk
+    `{ msg, data?, meta? }`, gagal `{ msg, code }`. ID = UUID (string), kecuali `wilayah_id` (1–5).
+    Setiap respons di uji e2e divalidasi terhadap file ini.
+servers:
+  - url: https://api.sigapri.id
+security:
+  - bearer: []
+paths:
+  /health:
+    get:
+      summary: Cek kesehatan server (API baru, di luar API docs)
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: ok } } } } } }
+        '503': { description: DB tidak terjangkau, content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: unavailable } } } } } }
+
+  /api/auth/signup:
+    post:
+      summary: Sign Up
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SignUpRequest' } } } }
+      responses:
+        '201': { description: Akun dibuat, content: { application/json: { schema: { $ref: '#/components/schemas/SessionEnvelope' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/auth/signin:
+    post:
+      summary: Sign In
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } } } } }
+      responses:
+        '200': { description: Login, content: { application/json: { schema: { $ref: '#/components/schemas/SessionEnvelope' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/auth/refresh:
+    post:
+      summary: Refresh Token
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [refresh_token], properties: { refresh_token: { type: string } } } } } }
+      responses:
+        '200':
+          description: Pasangan token baru
+          content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Msg' }, { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/TokenPair' } } }] } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/auth/logout:
+    post:
+      summary: Log Out
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [refresh_token], properties: { refresh_token: { type: string }, fcm_token: { type: string } } } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /api/me:
+    get:
+      summary: Get Profile
+      responses:
+        '200':
+          description: Profil
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Msg'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [user_id, nama, email, foto_url, wilayah_pantauan, total_laporan]
+                        properties:
+                          user_id: { $ref: '#/components/schemas/Uuid' }
+                          nama: { type: string }
+                          email: { type: string }
+                          foto_url: { type: [string, 'null'] }
+                          wilayah_pantauan: { type: array, items: { $ref: '#/components/schemas/WilayahRef' } }
+                          total_laporan: { type: integer }
+        '401': { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Update Profile (multipart nama, foto opsional)
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, properties: { nama: { type: string }, foto: { type: string, format: binary } } } } } }
+      responses:
+        '200': { description: Profil diperbarui, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Msg' }, { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/UserRef' } } }] } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+  /api/me/wilayah-pantauan:
+    put:
+      summary: Set Kota Pantauan
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [wilayah_ids], properties: { wilayah_ids: { type: array, items: { type: integer, minimum: 1, maximum: 5 }, minItems: 1, maxItems: 5 } } } } } }
+      responses:
+        '200':
+          description: Tersimpan
+          content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Msg' }, { type: object, required: [data], properties: { data: { type: object, required: [wilayah_pantauan], properties: { wilayah_pantauan: { type: array, items: { $ref: '#/components/schemas/WilayahRef' } } } } } }] } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/me/reports:
+    get:
+      summary: Get My Reports
+      parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }]
+      responses:
+        '200':
+          description: Laporan milik user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [report_id, kategori, urgensi, deskripsi, created_at]
+                          properties:
+                            report_id: { $ref: '#/components/schemas/Uuid' }
+                            kategori: { $ref: '#/components/schemas/Kategori' }
+                            urgensi: { $ref: '#/components/schemas/Urgensi' }
+                            deskripsi: { type: string }
+                            created_at: { $ref: '#/components/schemas/Time' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /api/wilayah:
+    get:
+      summary: Get All Wilayah
+      security: []
+      responses:
+        '200': { description: 5 kota DKI, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Msg' }, { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/WilayahRef' } } } }] } } } }
+  /api/wilayah/resolve:
+    get:
+      summary: Resolve Wilayah dari GPS
+      parameters: [{ $ref: '#/components/parameters/lat' }, { $ref: '#/components/parameters/lng' }]
+      responses:
+        '200': { description: Kota ditemukan, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Msg' }, { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/WilayahRef' } } }] } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/reports:
+    get:
+      summary: Get All Report (feed)
+      parameters:
+        - { name: wilayah_id, in: query, schema: { type: integer, minimum: 1, maximum: 5 } }
+        - { name: kategori, in: query, schema: { $ref: '#/components/schemas/Kategori' } }
+        - { name: sort, in: query, schema: { enum: [terbaru, populer], default: terbaru } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/limit' }
+      responses:
+        '200': { description: Feed, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Page' }, { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/ReportItem' } } } }] } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Create Report (multipart, 0–3 foto maks 2 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [kategori, urgensi, deskripsi, lat, lng, accuracy_m]
+              properties:
+                kategori: { $ref: '#/components/schemas/Kategori' }
+                urgensi: { $ref: '#/components/schemas/Urgensi' }
+                deskripsi: { type: string }
+                alamat: { type: string }
+                lat: { type: number }
+                lng: { type: number }
+                accuracy_m: { type: number, description: 'Maks 100, lebih dari itu GPS_INACCURATE' }
+                images: { type: array, maxItems: 3, items: { type: string, format: binary } }
+      responses:
+        '201':
+          description: Laporan dibuat
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Msg'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [report_id, wilayah, kejadian, created_at]
+                        properties:
+                          report_id: { $ref: '#/components/schemas/Uuid' }
+                          wilayah: { $ref: '#/components/schemas/WilayahRef' }
+                          kejadian: { type: 'null' }
+                          created_at: { $ref: '#/components/schemas/Time' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/reports/nearby:
+    get:
+      summary: Get Nearby Report
+      parameters:
+        - { $ref: '#/components/parameters/lat' }
+        - { $ref: '#/components/parameters/lng' }
+        - { name: radius_m, in: query, schema: { type: integer, minimum: 50, maximum: 5000, default: 1000 } }
+      responses:
+        '200':
+          description: Terdekat dulu, maks 50
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Msg'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [report_id, kategori, urgensi, deskripsi, jarak_m, benar_count, created_at]
+                          properties:
+                            report_id: { $ref: '#/components/schemas/Uuid' }
+                            kategori: { $ref: '#/components/schemas/Kategori' }
+                            urgensi: { $ref: '#/components/schemas/Urgensi' }
+                            deskripsi: { type: string }
+                            jarak_m: { type: integer }
+                            benar_count: { type: integer }
+                            created_at: { $ref: '#/components/schemas/Time' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/reports/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      summary: Get Report by Id
+      responses:
+        '200':
+          description: Detail
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Msg'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        allOf:
+                          - $ref: '#/components/schemas/ReportItem'
+                          - type: object
+                            required: [alamat, media, edited_at]
+                            properties:
+                              alamat: { type: [string, 'null'] }
+                              edited_at: { $ref: '#/components/schemas/TimeOrNull' }
+                              media: { type: array, items: { $ref: '#/components/schemas/Media' } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Update Report (kategori & lokasi dikunci)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { deskripsi: { type: string }, urgensi: { $ref: '#/components/schemas/Urgensi' }, alamat: { type: [string, 'null'] } } } } } }
+      responses:
+        '200':
+          description: Diperbarui
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Msg'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [report_id, deskripsi, urgensi, alamat, edited_at]
+                        properties:
+                          report_id: { $ref: '#/components/schemas/Uuid' }
+                          deskripsi: { type: string }
+                          urgensi: { $ref: '#/components/schemas/Urgensi' }
+                          alamat: { type: [string, 'null'] }
+                          edited_at: { $ref: '#/components/schemas/Time' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Delete Report (soft delete; admin boleh)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/reports/{id}/media:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      summary: Upload Report Photo (maks 3 per laporan)
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, properties: { images: { type: array, items: { type: string, format: binary } } } } } } }
+      responses:
+        '201': { description: Foto diunggah, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Msg' }, { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Media' } } } }] } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/reports/{id}/media/{media_id}:
+    parameters:
+      - { $ref: '#/components/parameters/id' }
+      - { name: media_id, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } }
+    delete:
+      summary: Delete Report Photo
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/reports/{id}/vote:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    put:
+      summary: Vote Report (1 benar, -1 tidak benar, 0 batal)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VoteRequest' } } } }
+      responses:
+        '200':
+          description: Vote tersimpan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Msg'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [report_id, benar_count, tidak_benar_count, my_vote, is_diragukan]
+                        properties:
+                          report_id: { $ref: '#/components/schemas/Uuid' }
+                          benar_count: { type: integer }
+                          tidak_benar_count: { type: integer }
+                          my_vote: { $ref: '#/components/schemas/VoteValue' }
+                          is_diragukan: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/reports/{id}/comments:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      summary: Get All Comment
+      parameters:
+        - { name: sort, in: query, schema: { enum: [terlama, terbaru], default: terlama } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/limit' }
+      responses:
+        '200':
+          description: Komentar
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [comment_id, body, parent_id, user, created_at]
+                          properties:
+                            comment_id: { $ref: '#/components/schemas/Uuid' }
+                            body: { type: string }
+                            parent_id: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+                            user: { $ref: '#/components/schemas/UserMini' }
+                            created_at: { $ref: '#/components/schemas/Time' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Create Comment (balasan 1 tingkat)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string }, parent_id: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] } } } } } }
+      responses:
+        '201':
+          description: Terkirim
+          content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Msg' }, { type: object, required: [data], properties: { data: { type: object, required: [comment_id, comment_count], properties: { comment_id: { $ref: '#/components/schemas/Uuid' }, comment_count: { type: integer } } } } }] } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/comments/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    delete:
+      summary: Delete Comment (soft delete; admin boleh)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /api/map/kejadian:
+    get:
+      summary: Get Map Kejadian (GeoJSON, koordinat [lng, lat])
+      parameters:
+        - { name: bbox, in: query, required: true, description: 'minLng,minLat,maxLng,maxLat', schema: { type: string } }
+        - { name: kategori, in: query, schema: { $ref: '#/components/schemas/Kategori' } }
+      responses:
+        '200':
+          description: FeatureCollection
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Msg'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [type, features]
+                        properties:
+                          type: { const: FeatureCollection }
+                          features:
+                            type: array
+                            items:
+                              type: object
+                              required: [type, geometry, properties]
+                              properties:
+                                type: { const: Feature }
+                                geometry: { type: object, required: [type, coordinates], properties: { type: { const: Point }, coordinates: { type: array, items: { type: number }, minItems: 2, maxItems: 2 } } }
+                                properties:
+                                  type: object
+                                  required: [kejadian_id, judul, kategori, status, jumlah_laporan]
+                                  properties:
+                                    kejadian_id: { $ref: '#/components/schemas/Uuid' }
+                                    judul: { type: [string, 'null'] }
+                                    kategori: { $ref: '#/components/schemas/Kategori' }
+                                    status: { $ref: '#/components/schemas/StatusKejadian' }
+                                    jumlah_laporan: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/kejadian/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      summary: Get Kejadian by Id
+      responses:
+        '200':
+          description: Detail kejadian
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Msg'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [kejadian_id, judul, kategori, status, urgensi_max, lat, lng, is_marker, jumlah_laporan, pendukung_unik, masih_terjadi_24j, sudah_beres_24j, my_vote, berakhir_at, selesai_at, kronologi, laporan]
+                        properties:
+                          kejadian_id: { $ref: '#/components/schemas/Uuid' }
+                          judul: { type: [string, 'null'] }
+                          kategori: { $ref: '#/components/schemas/Kategori' }
+                          status: { $ref: '#/components/schemas/StatusKejadian' }
+                          urgensi_max: { $ref: '#/components/schemas/Urgensi' }
+                          lat: { type: number }
+                          lng: { type: number }
+                          is_marker: { type: boolean }
+                          jumlah_laporan: { type: integer }
+                          pendukung_unik: { type: integer }
+                          masih_terjadi_24j: { type: integer }
+                          sudah_beres_24j: { type: integer }
+                          my_vote: { $ref: '#/components/schemas/VoteValue' }
+                          berakhir_at: { $ref: '#/components/schemas/Time' }
+                          selesai_at: { $ref: '#/components/schemas/TimeOrNull' }
+                          kronologi: { $ref: '#/components/schemas/KronologiTampil' }
+                          laporan:
+                            type: array
+                            items:
+                              type: object
+                              required: [report_id, deskripsi, urgensi, created_at]
+                              properties:
+                                report_id: { $ref: '#/components/schemas/Uuid' }
+                                deskripsi: { type: string }
+                                urgensi: { $ref: '#/components/schemas/Urgensi' }
+                                created_at: { $ref: '#/components/schemas/Time' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/kejadian/{id}/vote:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    put:
+      summary: Vote Kejadian (1 masih terjadi, -1 sudah beres, 0 batal)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VoteRequest' } } } }
+      responses:
+        '200':
+          description: Vote tersimpan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Msg'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [kejadian_id, masih_terjadi_24j, sudah_beres_24j, my_vote, status]
+                        properties:
+                          kejadian_id: { $ref: '#/components/schemas/Uuid' }
+                          masih_terjadi_24j: { type: integer }
+                          sudah_beres_24j: { type: integer }
+                          my_vote: { $ref: '#/components/schemas/VoteValue' }
+                          status: { $ref: '#/components/schemas/StatusKejadian' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /api/ai/summary:
+    get:
+      summary: Get AI Summary (hasil siklus AI terakhir satu kota)
+      parameters: [{ name: wilayah_id, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 5 } }]
+      responses:
+        '200':
+          description: Rangkuman; field null bila belum pernah ada siklus
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Msg'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [wilayah, siklus_at, risk_level, ai_available, kejadian, rekomendasi]
+                        properties:
+                          wilayah: { $ref: '#/components/schemas/WilayahRef' }
+                          siklus_at: { $ref: '#/components/schemas/TimeOrNull' }
+                          risk_level: { enum: [rendah, sedang, tinggi, null] }
+                          ai_available: { type: boolean }
+                          rekomendasi: { type: [string, 'null'] }
+                          kejadian:
+                            type: array
+                            items:
+                              type: object
+                              required: [kejadian_id, judul, status, kronologi]
+                              properties:
+                                kejadian_id: { $ref: '#/components/schemas/Uuid' }
+                                judul: { type: [string, 'null'] }
+                                status: { $ref: '#/components/schemas/StatusKejadian' }
+                                kronologi: { $ref: '#/components/schemas/KronologiTampil' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /api/devices/token:
+    put:
+      summary: Register Device Token (FCM)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [fcm_token], properties: { fcm_token: { type: string }, device_model: { type: string } } } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/notifications:
+    get:
+      summary: Get All Notification
+      parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }]
+      responses:
+        '200':
+          description: Notifikasi + jumlah belum dibaca
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [msg, data, meta]
+                properties:
+                  msg: { type: string }
+                  meta: { allOf: [{ $ref: '#/components/schemas/PageMeta' }, { type: object, required: [unread_count], properties: { unread_count: { type: integer } } }] }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [notif_id, tipe, judul, report_id, kejadian_id, is_read, created_at]
+                      properties:
+                        notif_id: { $ref: '#/components/schemas/Uuid' }
+                        tipe: { enum: [ringkasan_kota, komentar, jadi_marker, selesai, kedaluwarsa] }
+                        judul: { type: string }
+                        report_id: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+                        kejadian_id: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
+                        is_read: { type: boolean }
+                        created_at: { $ref: '#/components/schemas/Time' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/notifications/{id}/read:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      summary: Read Notification
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/notifications/read-all:
+    patch:
+      summary: Read All Notification
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } }
+    page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 15 } }
+    lat: { name: lat, in: query, required: true, schema: { type: number, minimum: -90, maximum: 90 } }
+    lng: { name: lng, in: query, required: true, schema: { type: number, minimum: -180, maximum: 180 } }
+  responses:
+    Ok:
+      description: Berhasil tanpa data
+      content: { application/json: { schema: { $ref: '#/components/schemas/Msg' } } }
+    Error:
+      description: Gagal
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [msg, code]
+            properties:
+              msg: { type: string }
+              code: { enum: [VALIDATION_ERROR, UNAUTHORIZED, NOT_OWNER, OWN_REPORT, NOT_FOUND, EMAIL_TAKEN, KEJADIAN_CLOSED, PAYLOAD_TOO_LARGE, FIELD_LOCKED, OUTSIDE_JAKARTA, GPS_INACCURATE, MEDIA_LIMIT, RATE_LIMITED, SERVER_ERROR] }
+              fields: { type: array, items: { type: string } }
+  schemas:
+    Uuid: { type: string, format: uuid }
+    Time: { type: string, format: date-time }
+    TimeOrNull: { oneOf: [{ type: string, format: date-time }, { type: 'null' }] }
+    Kategori: { enum: [bencana, kecelakaan, kriminalitas, infrastruktur, kesehatan, lainnya] }
+    Urgensi: { enum: [rendah, sedang, tinggi, darurat] }
+    StatusKejadian: { enum: [aktif, selesai, kedaluwarsa] }
+    VoteValue: { enum: [-1, 0, 1] }
+    VoteRequest: { type: object, required: [value], properties: { value: { $ref: '#/components/schemas/VoteValue' } } }
+    Msg: { type: object, required: [msg], properties: { msg: { type: string } } }
+    PageMeta:
+      type: object
+      required: [page, limit, total, has_next]
+      properties: { page: { type: integer }, limit: { type: integer }, total: { type: integer }, has_next: { type: boolean } }
+    Page:
+      type: object
+      required: [msg, data, meta]
+      properties: { msg: { type: string }, data: { type: array }, meta: { $ref: '#/components/schemas/PageMeta' } }
+    WilayahRef: { type: object, required: [wilayah_id, nama], properties: { wilayah_id: { type: integer, minimum: 1, maximum: 5 }, nama: { type: string } } }
+    UserMini: { type: object, required: [user_id, nama], properties: { user_id: { $ref: '#/components/schemas/Uuid' }, nama: { type: string } } }
+    UserRef:
+      type: object
+      required: [user_id, nama, foto_url]
+      properties: { user_id: { $ref: '#/components/schemas/Uuid' }, nama: { type: string }, foto_url: { type: [string, 'null'] } }
+    TokenPair:
+      type: object
+      required: [token, refresh_token, expires_in]
+      properties: { token: { type: string }, refresh_token: { type: string }, expires_in: { const: 3600 } }
+    SessionEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Msg'
+        - type: object
+          required: [data]
+          properties:
+            data: { allOf: [{ $ref: '#/components/schemas/TokenPair' }, { type: object, required: [user], properties: { user: { $ref: '#/components/schemas/UserRef' } } }] }
+    SignUpRequest:
+      type: object
+      required: [nama, email, password, confirm_password]
+      properties: { nama: { type: string, minLength: 3 }, email: { type: string }, password: { type: string, minLength: 8 }, confirm_password: { type: string } }
+    Media:
+      type: object
+      required: [media_id, url, thumb_url]
+      properties: { media_id: { $ref: '#/components/schemas/Uuid' }, url: { type: string }, thumb_url: { type: [string, 'null'] } }
+    KronologiTampil:
+      type: array
+      items:
+        type: object
+        required: [waktu, ringkasan, report_ids]
+        properties:
+          waktu: { type: string, pattern: '^\d{2}:\d{2}$', description: 'HH:mm WIB' }
+          ringkasan: { type: string }
+          report_ids: { type: array, items: { $ref: '#/components/schemas/Uuid' } }
+    ReportItem:
+      type: object
+      required: [report_id, kategori, urgensi, deskripsi, lat, lng, wilayah, thumb_url, benar_count, tidak_benar_count, my_vote, is_diragukan, comment_count, kejadian, user, created_at]
+      properties:
+        report_id: { $ref: '#/components/schemas/Uuid' }
+        kategori: { $ref: '#/components/schemas/Kategori' }
+        urgensi: { $ref: '#/components/schemas/Urgensi' }
+        deskripsi: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+        wilayah: { $ref: '#/components/schemas/WilayahRef' }
+        thumb_url: { type: [string, 'null'] }
+        benar_count: { type: integer }
+        tidak_benar_count: { type: integer }
+        my_vote: { $ref: '#/components/schemas/VoteValue' }
+        is_diragukan: { type: boolean }
+        comment_count: { type: integer }
+        kejadian:
+          oneOf:
+            - type: 'null'
+            - { type: object, required: [kejadian_id, status], properties: { kejadian_id: { $ref: '#/components/schemas/Uuid' }, status: { $ref: '#/components/schemas/StatusKejadian' } } }
+        user: { $ref: '#/components/schemas/UserMini' }
+        created_at: { $ref: '#/components/schemas/Time' }

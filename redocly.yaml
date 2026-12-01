@@ -1,0 +1,4 @@
+# Lint OpenAPI (npm run check:openapi) dengan aturan bawaan "recommended".
+# Satu pengecualian tercatat di .redocly.lint-ignore.yaml: health check (H1) sengaja tanpa respons 4xx.
+extends:
+  - recommended

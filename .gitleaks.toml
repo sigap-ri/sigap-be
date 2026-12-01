@@ -1,0 +1,10 @@
+# Pemindai rahasia (job CI "security"). Aturan bawaan gitleaks + pengecualian sempit untuk hal yang BUKAN rahasia:
+# data uji (token tiruan seperti "fcm-token-1") dan kata sandi Postgres tertanam yang hanya mendengarkan localhost
+# (src/db/embedded-postgres.ts).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Data uji & Postgres lokal"
+paths = ['''test/''', '''src/.*\.spec\.ts''']
+regexes = ['''local-only''']
