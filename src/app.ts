@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ConsoleLogger, type INestApplication, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
+import type { Request } from 'express';
 import helmet from 'helmet';
+import { parse as parseYaml } from 'yaml';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import type { Clock } from './common/clock';
@@ -36,5 +40,27 @@ export async function createApp(deps: AppDeps, options: { logger?: false } = {})
   // Driver fs (lokal/uji): foto dilayani backend di /media. Produksi (s3) memakai URL publik Supabase Storage.
   if (deps.env.STORAGE_DRIVER === 'fs') app.useStaticAssets(path.resolve(deps.env.STORAGE_DIR), { prefix: '/media', index: false, dotfiles: 'deny' });
   app.useGlobalFilters(new AllExceptionsFilter());
+  if (deps.env.NODE_ENV !== 'production') setupApiDocs(app);
   return app;
+}
+
+/** Kontrak mesin di akar repo (dari `src/` saat uji maupun `dist/` saat jalan). */
+const OPENAPI_FILE = path.resolve(__dirname, '..', 'openapi.yaml');
+
+/**
+ * Dokumentasi API (di luar API docs, hanya non-produksi): Swagger UI di /api/docs, JSON di /api/docs-json (bisa diimpor
+ * Postman). Isinya `openapi.yaml` apa adanya — validasi memakai zod, jadi dokumen hasil pindai decorator akan kosong.
+ * Server pertama = host yang sedang diakses, supaya "Try it out" dan Postman memanggil server ini, bukan produksi.
+ */
+function setupApiDocs(app: INestApplication): void {
+  const doc = parseYaml(readFileSync(OPENAPI_FILE, 'utf8')) as OpenAPIObject;
+  SwaggerModule.setup('api/docs', app, doc, {
+    jsonDocumentUrl: 'api/docs-json',
+    raw: ['json'],
+    swaggerOptions: { persistAuthorization: true },
+    patchDocumentOnRequest: (req, _res, d) => {
+      const r = req as Request;
+      return { ...d, servers: [{ url: `${r.protocol}://${r.get('host') ?? 'localhost'}` }, ...(d.servers ?? [])] };
+    },
+  });
 }

@@ -14,6 +14,14 @@ describe('Authentication', () => {
     expectContract(res, 'get', '/health');
   });
 
+  it('dokumentasi API non-produksi: Swagger UI + JSON (isi openapi.yaml, server = host yang diakses), tanpa token', async () => {
+    const json = await t.http().get('/api/docs-json').expect(200);
+    expect(json.body.paths['/api/auth/signup'].post.summary).toBe('Sign Up');
+    expect(json.body.servers[0].url).toMatch(/^http:\/\/[^/]+$/);
+    expect(json.body.servers[1].url).toBe('https://api.sigapri.id');
+    await t.http().get('/api/docs').expect(200).expect('Content-Type', /html/);
+  });
+
   it('sign up → token + user; email dobel → EMAIL_TAKEN; validasi pesan Indonesia', async () => {
     const body = { nama: 'Dimas Pratama', email: 'Dimas@Mail.com', password: PASSWORD, confirm_password: PASSWORD };
     const ok = await t.http().post('/api/auth/signup').send(body).expect(201);

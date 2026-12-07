@@ -14,9 +14,12 @@ Siklus AI memanggil layanan stateless di repo `sigap-ai` (kontrak: `src/modules/
 Butuh Node.js 24 (22 juga jalan untuk lokal).
 ```bash
 npm ci
-npm run dev        # Postgres tertanam + migrasi, http://localhost:3000 (emulator: http://10.0.2.2:3000)
+npm run dev        # Postgres tertanam + migrasi, http://localhost:3000 (emulator: http://10.0.2.2:3000); alias: npm run start:dev
 npm run check      # kata terlarang, lint OpenAPI, ESLint, typecheck, knip, tipe DB = migrasi, uji + cakupan ≥ 85%
 ```
+Port lain: `PORT=3001 npm run dev`. Samakan juga port di `MEDIA_BASE_URL` (bawaan `http://localhost:3000/media`) supaya
+`foto_url` bisa dibuka, mis. isi `.env`: `PORT=3001` dan `MEDIA_BASE_URL=http://localhost:3001/media`. Dokumentasi interaktif (bukan produksi): Swagger UI `http://localhost:3000/api/docs`,
+JSON `http://localhost:3000/api/docs-json` (Postman › Import › Link) — isinya `openapi.yaml`.
 Akun dibuat lewat `POST /api/auth/signup`. Admin: isi `ADMIN_*` di `.env` lalu `npm run admin:create`.
 
 ## Endpoint
@@ -30,7 +33,7 @@ Akun dibuat lewat `POST /api/auth/signup`. Admin: isi `ADMIN_*` di `.env` lalu `
 | Peta & kejadian | `GET /api/map/kejadian`, `GET /api/kejadian/:id`, `PUT /api/kejadian/:id/vote` |
 | AI | `GET /api/ai/summary` |
 | Notifikasi | `PUT /api/devices/token`, `GET /api/notifications`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all` |
-| Lainnya (di luar API docs) | `GET /health`, `GET /media/*` (hanya driver `fs` lokal) |
+| Lainnya (di luar API docs) | `GET /health`, `GET /media/*` (hanya driver `fs` lokal), `GET /api/docs` + `GET /api/docs-json` (Swagger, mati di produksi) |
 
 Respons sukses `{ msg, data?, meta? }`, gagal `{ msg, code }`. ID = UUID string (kecuali `wilayah_id` 1–5).
 

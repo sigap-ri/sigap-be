@@ -14,6 +14,19 @@ Log sebelum 2026-12-01 menjelaskan desain lama (OTP, incident, panel instansi) y
 
 ## Log
 
+### Swagger + `npm run start:dev` — 2026-12-04 (permintaan pemilik proyek)
+- **API baru (di luar API docs, mati bila `NODE_ENV=production`):** `GET /api/docs` (Swagger UI) dan `GET /api/docs-json`
+  (OpenAPI JSON, bisa diimpor Postman). Isinya `openapi.yaml` apa adanya (validasi memakai zod, jadi pindai decorator
+  kosong); server pertama = host yang sedang diakses. Tidak lewat guard JWT. Logika endpoint lain tidak berubah.
+- `npm run start:dev` = alias `npm run dev` (sebelumnya "Missing script"). Port 3000 terpakai → `PORT=3001 npm run dev`.
+- Dependensi: baru `@nestjs/swagger` 11.4.8 (jalur 11.x = NestJS 11; 12.x butuh NestJS 12); `yaml` pindah ke
+  `dependencies` karena dibaca saat runtime.
+- Temuan lama, tidak diubah: `npm audit --omit=dev` = 1 critical `websocket-driver` 0.7.5 (`firebase-admin` ›
+  `@firebase/database` › `faye-websocket`) — langkah CI `npm audit --omit=dev --audit-level=high` akan gagal karenanya.
+- File: `src/app.ts`, `test/e2e/auth.e2e-spec.ts`, `package.json`, `package-lock.json`, `README.md`, `docs/progress.md`.
+- Verifikasi: `npm run check` hijau — 8 suite / **51 uji**, cakupan baris 91,14%; `PORT=3001 npm run start:dev` jalan,
+  Swagger UI tampil di Chrome dengan 31 operasi tanpa error CSP.
+
 ### Sinkron API Docs Fase 1 + ERD baru + sigap-ai — 2026-12-01 (permintaan pemilik proyek)
 - Skema: baru `migrations/0004_fase1.sql` (buang skema lama, ERD DATABASE.md di skema `app`, seed 5 wilayah SEMENTARA, RLS).
 - Dihapus (tidak ada di API docs): modul `agency-applications, ai-summary, audit, auth (OTP), comments (lama), corrections,
