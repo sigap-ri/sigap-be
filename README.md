@@ -14,7 +14,7 @@ Siklus AI memanggil layanan stateless di repo `sigap-ai` (kontrak: `src/modules/
 Butuh Node.js 24 (22 juga jalan untuk lokal).
 ```bash
 npm ci
-npm run dev        # Postgres tertanam + migrasi, http://localhost:3000 (emulator: http://10.0.2.2:3000); alias: npm run start:dev
+npm run dev        # Postgres tertanam + migrasi, http://localhost:3000 (emulator/HP: `adb reverse tcp:3000 tcp:3000`); alias: npm run start:dev
 npm run check      # kata terlarang, lint OpenAPI, ESLint, typecheck, knip, tipe DB = migrasi, uji + cakupan ≥ 85%
 ```
 Port lain: `PORT=3001 npm run dev`. Samakan juga port di `MEDIA_BASE_URL` (bawaan `http://localhost:3000/media`) supaya

@@ -35,10 +35,17 @@ export class MeController {
 
   @Get()
   async profile(@CurrentUser() user: AuthUser) {
-    const u = await this.db.selectFrom('users').select(['id', 'nama', 'email', 'foto_url']).where('id', '=', user.id).executeTakeFirst();
+    const u = await this.db.selectFrom('users').select(['id', 'nama', 'email', 'foto_url', 'created_at']).where('id', '=', user.id).executeTakeFirst();
     if (!u) throw new AppError('UNAUTHORIZED');
-    const [wilayah, total] = await Promise.all([this.pantauan(user.id), countRows(this.db.selectFrom('reports').where('user_id', '=', user.id).where('deleted_at', 'is', null))]);
-    return { msg: 'Profil berhasil diambil', data: { user_id: u.id, nama: u.nama, email: u.email, foto_url: u.foto_url, wilayah_pantauan: wilayah, total_laporan: total } };
+    const mine = this.db.selectFrom('reports').where('user_id', '=', user.id).where('deleted_at', 'is', null);
+    const [wilayah, total, tergabung, voteLaporan, voteKejadian] = await Promise.all([
+      this.pantauan(user.id),
+      countRows(mine),
+      countRows(mine.where('kejadian_id', 'is not', null)),
+      countRows(this.db.selectFrom('report_votes').where('user_id', '=', user.id).where('value', '=', 1)),
+      countRows(this.db.selectFrom('kejadian_votes').where('user_id', '=', user.id).where('value', '=', 1)),
+    ]);
+    return { msg: 'Profil berhasil diambil', data: { user_id: u.id, nama: u.nama, email: u.email, foto_url: u.foto_url, wilayah_pantauan: wilayah, total_laporan: total, laporan_tergabung: tergabung, total_konfirmasi: voteLaporan + voteKejadian, created_at: u.created_at } };
   }
 
   /** multipart: `nama` dan/atau `foto` (avatar disimpan WebP 400 px). */

@@ -30,7 +30,10 @@ const CreateBody = z.strictObject({
   lat: zLat,
   lng: zLng,
   accuracy_m: z.coerce.number().min(0),
+  anonim: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  report_id: z.uuid().optional(),
 });
+const MediaBody = z.strictObject({ media_id: z.uuid().optional() });
 /** Kolom yang dikunci setelah laporan dibuat (DATABASE.md). */
 const LOCKED = ['kategori', 'lat', 'lng', 'accuracy_m', 'wilayah_id'];
 const PatchBody = z
@@ -63,8 +66,8 @@ export class ReportsController {
   @Post()
   @UseInterceptors(PHOTOS)
   async create(@CurrentUser() user: AuthUser, @Body() body: unknown, @UploadedFiles() files: UploadFile[] | undefined) {
-    const input = parse(CreateBody, body);
-    return { msg: 'Laporan berhasil dikirim', data: await this.reports.create(user.id, input, files ?? []) };
+    const { report_id, ...input } = parse(CreateBody, body);
+    return { msg: 'Laporan berhasil dikirim', data: await this.reports.create(user.id, input, files ?? [], report_id) };
   }
 
   @Patch(':id')
@@ -75,8 +78,9 @@ export class ReportsController {
 
   @Post(':id/media')
   @UseInterceptors(PHOTOS)
-  async addMedia(@CurrentUser() user: AuthUser, @Param(new ZodPipe(zIdParam)) p: z.infer<typeof zIdParam>, @UploadedFiles() files: UploadFile[] | undefined) {
-    return { msg: 'Foto berhasil diunggah', data: await this.reports.addMedia(user.id, p.id, files ?? []) };
+  async addMedia(@CurrentUser() user: AuthUser, @Param(new ZodPipe(zIdParam)) p: z.infer<typeof zIdParam>, @Body() body: unknown, @UploadedFiles() files: UploadFile[] | undefined) {
+    const { media_id } = parse(MediaBody, body ?? {});
+    return { msg: 'Foto berhasil diunggah', data: await this.reports.addMedia(user.id, p.id, files ?? [], media_id) };
   }
 
   @Delete(':id/media/:media_id')
