@@ -73,7 +73,7 @@ paths:
                     properties:
                       data:
                         type: object
-                        required: [user_id, nama, email, foto_url, wilayah_pantauan, total_laporan]
+                        required: [user_id, nama, email, foto_url, wilayah_pantauan, total_laporan, laporan_tergabung, total_konfirmasi, created_at]
                         properties:
                           user_id: { $ref: '#/components/schemas/Uuid' }
                           nama: { type: string }
@@ -81,6 +81,9 @@ paths:
                           foto_url: { type: [string, 'null'] }
                           wilayah_pantauan: { type: array, items: { $ref: '#/components/schemas/WilayahRef' } }
                           total_laporan: { type: integer }
+                          laporan_tergabung: { type: integer, description: 'API baru: laporan yang sudah masuk ke sebuah kejadian' }
+                          total_konfirmasi: { type: integer, description: 'API baru: vote Benar + Masih terjadi milik user' }
+                          created_at: { $ref: '#/components/schemas/Time' }
         '401': { $ref: '#/components/responses/Error' }
     patch:
       summary: Update Profile (multipart nama, foto opsional)
@@ -118,12 +121,19 @@ paths:
                         type: array
                         items:
                           type: object
-                          required: [report_id, kategori, urgensi, deskripsi, created_at]
+                          required: [report_id, kategori, urgensi, deskripsi, alamat, lat, lng, kejadian, created_at]
                           properties:
                             report_id: { $ref: '#/components/schemas/Uuid' }
                             kategori: { $ref: '#/components/schemas/Kategori' }
                             urgensi: { $ref: '#/components/schemas/Urgensi' }
                             deskripsi: { type: string }
+                            alamat: { type: [string, 'null'] }
+                            lat: { type: number }
+                            lng: { type: number }
+                            kejadian:
+                              oneOf:
+                                - type: 'null'
+                                - { type: object, required: [kejadian_id, judul, status, jumlah_laporan], properties: { kejadian_id: { $ref: '#/components/schemas/Uuid' }, judul: { type: [string, 'null'] }, status: { $ref: '#/components/schemas/StatusKejadian' }, jumlah_laporan: { type: integer } } }
                             created_at: { $ref: '#/components/schemas/Time' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
@@ -175,6 +185,8 @@ paths:
                 lng: { type: number }
                 accuracy_m: { type: number, description: 'Maks 100, lebih dari itu GPS_INACCURATE' }
                 images: { type: array, maxItems: 3, items: { type: string, format: binary } }
+                anonim: { type: boolean, default: false, description: 'API baru: nama pelapor tidak ditampilkan ke siapa pun' }
+                report_id: { type: string, format: uuid, description: 'API baru: UUID buatan klien; kirim ulang mengembalikan laporan yang sama' }
       responses:
         '201':
           description: Laporan dibuat
@@ -251,9 +263,8 @@ paths:
                         allOf:
                           - $ref: '#/components/schemas/ReportItem'
                           - type: object
-                            required: [alamat, media, edited_at]
+                            required: [media, edited_at]
                             properties:
-                              alamat: { type: [string, 'null'] }
                               edited_at: { $ref: '#/components/schemas/TimeOrNull' }
                               media: { type: array, items: { $ref: '#/components/schemas/Media' } }
         '400': { $ref: '#/components/responses/Error' }
@@ -299,7 +310,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/id' }]
     post:
       summary: Upload Report Photo (maks 3 per laporan)
-      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, properties: { images: { type: array, items: { type: string, format: binary } } } } } } }
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, properties: { images: { type: array, items: { type: string, format: binary } }, media_id: { type: string, format: uuid, description: 'API baru: UUID buatan klien untuk satu foto; kirim ulang tidak menggandakan foto' } } } } } }
       responses:
         '201': { description: Foto diunggah, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Msg' }, { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Media' } } } }] } } } }
         '400': { $ref: '#/components/responses/Error' }
@@ -383,7 +394,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
     post:
       summary: Create Comment (balasan 1 tingkat)
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string }, parent_id: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string }, parent_id: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }, anonim: { type: boolean, default: false } } } } } }
       responses:
         '201':
           description: Terkirim
@@ -408,6 +419,7 @@ paths:
       parameters:
         - { name: bbox, in: query, required: true, description: 'minLng,minLat,maxLng,maxLat', schema: { type: string } }
         - { name: kategori, in: query, schema: { $ref: '#/components/schemas/Kategori' } }
+        - { name: semua, in: query, description: 'API baru: ikut menyertakan kejadian yang belum jadi marker dan yang berakhir ≤ 90 hari', schema: { type: boolean, default: false } }
       responses:
         '200':
           description: FeatureCollection
@@ -432,15 +444,7 @@ paths:
                               properties:
                                 type: { const: Feature }
                                 geometry: { type: object, required: [type, coordinates], properties: { type: { const: Point }, coordinates: { type: array, items: { type: number }, minItems: 2, maxItems: 2 } } }
-                                properties:
-                                  type: object
-                                  required: [kejadian_id, judul, kategori, status, jumlah_laporan]
-                                  properties:
-                                    kejadian_id: { $ref: '#/components/schemas/Uuid' }
-                                    judul: { type: [string, 'null'] }
-                                    kategori: { $ref: '#/components/schemas/Kategori' }
-                                    status: { $ref: '#/components/schemas/StatusKejadian' }
-                                    jumlah_laporan: { type: integer }
+                                properties: { $ref: '#/components/schemas/KejadianItem' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
   /api/kejadian/{id}:
@@ -459,35 +463,29 @@ paths:
                     required: [data]
                     properties:
                       data:
-                        type: object
-                        required: [kejadian_id, judul, kategori, status, urgensi_max, lat, lng, is_marker, jumlah_laporan, pendukung_unik, masih_terjadi_24j, sudah_beres_24j, my_vote, berakhir_at, selesai_at, kronologi, laporan]
-                        properties:
-                          kejadian_id: { $ref: '#/components/schemas/Uuid' }
-                          judul: { type: [string, 'null'] }
-                          kategori: { $ref: '#/components/schemas/Kategori' }
-                          status: { $ref: '#/components/schemas/StatusKejadian' }
-                          urgensi_max: { $ref: '#/components/schemas/Urgensi' }
-                          lat: { type: number }
-                          lng: { type: number }
-                          is_marker: { type: boolean }
-                          jumlah_laporan: { type: integer }
-                          pendukung_unik: { type: integer }
-                          masih_terjadi_24j: { type: integer }
-                          sudah_beres_24j: { type: integer }
-                          my_vote: { $ref: '#/components/schemas/VoteValue' }
-                          berakhir_at: { $ref: '#/components/schemas/Time' }
-                          selesai_at: { $ref: '#/components/schemas/TimeOrNull' }
-                          kronologi: { $ref: '#/components/schemas/KronologiTampil' }
-                          laporan:
-                            type: array
-                            items:
-                              type: object
-                              required: [report_id, deskripsi, urgensi, created_at]
-                              properties:
-                                report_id: { $ref: '#/components/schemas/Uuid' }
-                                deskripsi: { type: string }
-                                urgensi: { $ref: '#/components/schemas/Urgensi' }
-                                created_at: { $ref: '#/components/schemas/Time' }
+                        allOf:
+                          - $ref: '#/components/schemas/KejadianItem'
+                          - type: object
+                            required: [urgensi_max, pendukung_unik, masih_terjadi_24j, sudah_beres_24j, kronologi, laporan]
+                            properties:
+                              urgensi_max: { $ref: '#/components/schemas/Urgensi' }
+                              pendukung_unik: { type: integer }
+                              masih_terjadi_24j: { type: integer }
+                              sudah_beres_24j: { type: integer }
+                              kronologi: { $ref: '#/components/schemas/KronologiTampil' }
+                              laporan:
+                                type: array
+                                items:
+                                  type: object
+                                  required: [report_id, deskripsi, urgensi, comment_count, user, media, created_at]
+                                  properties:
+                                    report_id: { $ref: '#/components/schemas/Uuid' }
+                                    deskripsi: { type: string }
+                                    urgensi: { $ref: '#/components/schemas/Urgensi' }
+                                    comment_count: { type: integer }
+                                    user: { $ref: '#/components/schemas/UserMini' }
+                                    media: { type: array, items: { $ref: '#/components/schemas/Media' } }
+                                    created_at: { $ref: '#/components/schemas/Time' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -655,7 +653,11 @@ components:
       required: [msg, data, meta]
       properties: { msg: { type: string }, data: { type: array }, meta: { $ref: '#/components/schemas/PageMeta' } }
     WilayahRef: { type: object, required: [wilayah_id, nama], properties: { wilayah_id: { type: integer, minimum: 1, maximum: 5 }, nama: { type: string } } }
-    UserMini: { type: object, required: [user_id, nama], properties: { user_id: { $ref: '#/components/schemas/Uuid' }, nama: { type: string } } }
+    UserMini:
+      type: object
+      description: Penulis anonim tampil sebagai nama "Anonim"; user_id null kecuali untuk penulisnya sendiri
+      required: [user_id, nama]
+      properties: { user_id: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }, nama: { type: string } }
     UserRef:
       type: object
       required: [user_id, nama, foto_url]
@@ -688,18 +690,44 @@ components:
           waktu: { type: string, pattern: '^\d{2}:\d{2}$', description: 'HH:mm WIB' }
           ringkasan: { type: string }
           report_ids: { type: array, items: { $ref: '#/components/schemas/Uuid' } }
+    KejadianItem:
+      type: object
+      description: Field selain kejadian_id, judul, kategori, status, jumlah_laporan adalah API baru (di luar API docs)
+      required: [kejadian_id, judul, kategori, status, jumlah_laporan, lat, lng, is_marker, alamat, wilayah, created_at, updated_at, laporan_terakhir_at, berakhir_at, selesai_at, comment_count, media_count, konfirmasi_count, my_vote]
+      properties:
+        kejadian_id: { $ref: '#/components/schemas/Uuid' }
+        judul: { type: [string, 'null'] }
+        kategori: { $ref: '#/components/schemas/Kategori' }
+        status: { $ref: '#/components/schemas/StatusKejadian' }
+        jumlah_laporan: { type: integer }
+        lat: { type: number }
+        lng: { type: number }
+        is_marker: { type: boolean }
+        alamat: { type: [string, 'null'], description: Alamat laporan pertama yang mengisinya }
+        wilayah: { $ref: '#/components/schemas/WilayahRef' }
+        created_at: { $ref: '#/components/schemas/Time' }
+        updated_at: { $ref: '#/components/schemas/Time' }
+        laporan_terakhir_at: { $ref: '#/components/schemas/Time' }
+        berakhir_at: { $ref: '#/components/schemas/Time' }
+        selesai_at: { $ref: '#/components/schemas/TimeOrNull' }
+        comment_count: { type: integer }
+        media_count: { type: integer }
+        konfirmasi_count: { type: integer, description: Vote "Masih terjadi" (semua waktu) }
+        my_vote: { $ref: '#/components/schemas/VoteValue' }
     ReportItem:
       type: object
-      required: [report_id, kategori, urgensi, deskripsi, lat, lng, wilayah, thumb_url, benar_count, tidak_benar_count, my_vote, is_diragukan, comment_count, kejadian, user, created_at]
+      required: [report_id, kategori, urgensi, deskripsi, alamat, lat, lng, wilayah, thumb_url, media_count, benar_count, tidak_benar_count, my_vote, is_diragukan, comment_count, kejadian, user, created_at]
       properties:
         report_id: { $ref: '#/components/schemas/Uuid' }
         kategori: { $ref: '#/components/schemas/Kategori' }
         urgensi: { $ref: '#/components/schemas/Urgensi' }
         deskripsi: { type: string }
+        alamat: { type: [string, 'null'] }
         lat: { type: number }
         lng: { type: number }
         wilayah: { $ref: '#/components/schemas/WilayahRef' }
         thumb_url: { type: [string, 'null'] }
+        media_count: { type: integer }
         benar_count: { type: integer }
         tidak_benar_count: { type: integer }
         my_vote: { $ref: '#/components/schemas/VoteValue' }

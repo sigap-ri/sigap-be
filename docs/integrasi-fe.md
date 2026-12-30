@@ -8,10 +8,10 @@ Dokumen ini berisi hal yang **tidak terlihat dari kontrak**: aturan main, pembag
 
 | Lingkungan | Base URL |
 |---|---|
-| Emulator Android → backend di laptop | `http://10.0.2.2:3000` |
-| HP fisik → backend di laptop (satu Wi-Fi) | `http://<IP laptop>:3000` |
+| Emulator atau HP lewat USB → backend di laptop | `http://localhost:3000` setelah `adb reverse tcp:3000 tcp:3000` |
 | Produksi | `https://api.sigapri.id` (sesuai `openapi.yaml`) |
 
+- `10.0.2.2` dan IP laptop diblokir Android 17 (izin jaringan lokal) untuk aplikasi ber-targetSdk 37, jadi pakai `adb reverse`.
 - Port lokal bisa berbeda bila 3000 dipakai aplikasi lain (`PORT` di `.env` backend). Samakan base URL di aplikasi.
 - Android menolak `http://` (cleartext) secara bawaan. Untuk build debug yang memanggil backend lokal, izinkan lewat
   `network_security_config` khusus debug. Jangan ikut ke build rilis.
@@ -105,10 +105,12 @@ Hapus token lokal **walaupun** request logout gagal (mis. offline).
 - Setelah dibuat, **kategori dan lokasi terkunci**. Form edit hanya menampilkan `deskripsi`, `urgensi`, `alamat`.
 - Maks **5 laporan per jam** per pengguna (`RATE_LIMITED`).
 - Tambah foto belakangan: `POST /api/reports/:id/media`. Total tetap maks 3 per laporan.
+- **Aman dikirim ulang:** sertakan `report_id` (UUID buatan HP) saat membuat laporan dan `media_id` saat menambah foto.
+  Permintaan ulang dengan id yang sama tidak membuat data ganda.
+- `anonim` = `true` menyembunyikan nama pelapor dari pengguna lain (`user.nama` = "Anonim", `user.user_id` = null). Berlaku
+  juga untuk komentar.
 - Respons foto berisi `url` dan `thumb_url`. `thumb_url` bisa `null`, jadi siapkan fallback ke `url`.
-- **Lokal:** URL foto bawaan backend = `http://localhost:3000/media/...`, yang dari emulator mengarah ke emulator
-  itu sendiri sehingga gambar tidak muncul. Saat tes di emulator, isi `.env` backend dengan
-  `MEDIA_BASE_URL=http://10.0.2.2:3000/media`.
+- **Lokal:** URL foto bawaan backend = `http://localhost:3000/media/...`, terbaca dari emulator/HP selama `adb reverse` aktif.
 
 ## 6. Vote dan komentar
 
@@ -119,6 +121,8 @@ Hapus token lokal **walaupun** request logout gagal (mis. offline).
 - Komentar: `body` 1–1000 karakter. Balasan hanya 1 tingkat lewat `parent_id`.
 
 ## 7. Notifikasi (FCM)
+
+Aplikasi Android saat ini **belum** memasang FCM; notifikasi dibaca dari `GET /api/notifications`. Bagian ini untuk nanti.
 
 - Daftarkan token FCM lewat `PUT /api/devices/token` (`{ "fcm_token", "device_model" }`) setelah login **dan** setiap
   kali Firebase memberi token baru (`onNewToken`).
@@ -144,6 +148,8 @@ Hapus token lokal **walaupun** request logout gagal (mis. offline).
 
 - `GET /api/ai/summary`: bila siklus AI belum pernah berjalan untuk kota itu, field-nya `null` dan `ai_available` bisa
   `false`. Tampilkan keadaan kosong, bukan error.
+- Aplikasi Android menampilkan laporan yang belum masuk kejadian (`kejadian` = null) sebagai "Belum terkonfirmasi", karena
+  siklus AI bisa baru berjalan sejam kemudian. `GET /api/map/kejadian?semua=true` ikut mengembalikan kejadian yang belum jadi marker.
 - Di backend lokal, AI mati (`AI_DRIVER=off`), sehingga peta kejadian dan ringkasan kosong. Itu normal.
 
 ## 10. Tes lokal

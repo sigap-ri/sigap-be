@@ -31,7 +31,7 @@ async function main(): Promise<void> {
   const handle = await openDatabase(url, env.DATABASE_POOL_MAX);
   const app = await createApp({ env, db: handle.db, clock: new SystemClock() });
   await app.listen(env.PORT);
-  new Logger('DevLocal').log(`SIGAP RI backend lokal: http://localhost:${env.PORT}  (emulator Android: http://10.0.2.2:${env.PORT})  DB: ${url}`);
+  new Logger('DevLocal').log(`SIGAP RI backend lokal: http://localhost:${env.PORT}  (HP/emulator: adb reverse tcp:${env.PORT} tcp:${env.PORT})  DB: ${url}`);
   const shutdown = async () => {
     await app.close();
     await handle.close();

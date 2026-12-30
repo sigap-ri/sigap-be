@@ -124,6 +124,10 @@ describe('Siklus AI (kontrak sigap-ai) + Kejadian + Peta + Summary', () => {
     expectContract(map, 'get', '/api/map/kejadian');
     expect(map.body.data.features.map((f: { properties: { kejadian_id: string } }) => f.properties.kejadian_id)).toEqual([K_LAMA]);
     expect(map.body.data.features[0].geometry.coordinates).toEqual([106.8109, -6.2612]);
+    expect(map.body.data.features[0].properties).toMatchObject({ is_marker: true, wilayah: { nama: 'Jakarta Selatan' }, konfirmasi_count: 0, my_vote: 0, media_count: 0 });
+    const semua = await t.http().get('/api/map/kejadian?bbox=106.7,-6.4,106.9,-6.1&semua=true').set(v.auth).expect(200);
+    expectContract(semua, 'get', '/api/map/kejadian');
+    expect(semua.body.data.features.map((f: { properties: { kejadian_id: string } }) => f.properties.kejadian_id).sort()).toEqual([K_LAMA, K_BARU]);
     expect((await t.http().get('/api/map/kejadian?bbox=106.7,-6.4,106.9,-6.1&kategori=kesehatan').set(v.auth).expect(200)).body.data.features).toHaveLength(0);
     const badBox = await t.http().get('/api/map/kejadian?bbox=1,2,3').set(v.auth).expect(400);
     expect(badBox.body.msg).toBe('Format bbox tidak valid');
@@ -132,6 +136,7 @@ describe('Siklus AI (kontrak sigap-ai) + Kejadian + Peta + Summary', () => {
     expectContract(det, 'get', '/api/kejadian/{id}');
     expect(det.body.data.kronologi.map((k: { waktu: string }) => k.waktu)).toEqual(['12:10', '13:41']);
     expect(det.body.data.laporan).toHaveLength(3);
+    expect(det.body.data.laporan[0]).toMatchObject({ media: [], user: { nama: expect.stringMatching(/^Pelapor/) } });
     const nf = await t.http().get('/api/kejadian/00000000-0000-4000-8000-000000000000').set(v.auth).expect(404);
     expect(nf.body.msg).toBe('Kejadian tidak ditemukan');
   });

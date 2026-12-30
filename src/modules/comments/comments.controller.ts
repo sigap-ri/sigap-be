@@ -6,6 +6,7 @@ import { AppError } from '../../common/errors';
 import { pageMeta, ZodPipe, zIdParam, zPaging } from '../../common/validation';
 import { DATABASE, type Database } from '../../db/database';
 import { countRows } from '../../db/query-helpers';
+import { penulis } from '../../domain/anonim';
 import { type AuthUser, CurrentUser } from '../../security/auth';
 import { NotifierService } from '../notifications/notifier.service';
 
@@ -13,6 +14,7 @@ const ListQuery = z.strictObject({ sort: z.enum(['terlama', 'terbaru']).default(
 const CreateBody = z.strictObject({
   body: z.string('Komentar tidak boleh kosong').trim().min(1, 'Komentar tidak boleh kosong').max(1000, 'Komentar maksimal 1000 karakter'),
   parent_id: z.uuid().nullable().optional(),
+  anonim: z.boolean().default(false),
 });
 
 const reportNotFound = () => new AppError('NOT_FOUND', 'Laporan tidak ditemukan');
@@ -27,14 +29,14 @@ export class CommentsController {
   ) {}
 
   @Get('reports/:id/comments')
-  async list(@Param(new ZodPipe(zIdParam)) p: z.infer<typeof zIdParam>, @Query(new ZodPipe(ListQuery)) q: z.infer<typeof ListQuery>) {
+  async list(@CurrentUser() user: AuthUser, @Param(new ZodPipe(zIdParam)) p: z.infer<typeof zIdParam>, @Query(new ZodPipe(ListQuery)) q: z.infer<typeof ListQuery>) {
     const report = await this.db.selectFrom('reports').select('id').where('id', '=', p.id).where('deleted_at', 'is', null).executeTakeFirst();
     if (!report) throw reportNotFound();
     const active = this.db.selectFrom('comments as c').where('c.report_id', '=', p.id).where('c.deleted_at', 'is', null);
     const [rows, total] = await Promise.all([
       active
         .innerJoin('users as u', 'u.id', 'c.user_id')
-        .select(['c.id', 'c.body', 'c.parent_id', 'c.user_id', 'u.nama', 'c.created_at'])
+        .select(['c.id', 'c.body', 'c.parent_id', 'c.user_id', 'u.nama', 'c.anonim', 'c.created_at'])
         .orderBy('c.created_at', q.sort === 'terbaru' ? 'desc' : 'asc')
         .orderBy('c.id')
         .limit(q.limit)
@@ -42,7 +44,7 @@ export class CommentsController {
         .execute(),
       countRows(active),
     ]);
-    const data = rows.map((c) => ({ comment_id: c.id, body: c.body, parent_id: c.parent_id, user: { user_id: c.user_id, nama: c.nama }, created_at: c.created_at }));
+    const data = rows.map((c) => ({ comment_id: c.id, body: c.body, parent_id: c.parent_id, user: penulis(user.id, c), created_at: c.created_at }));
     return { msg: 'Daftar komentar berhasil diambil', data, meta: pageMeta(q.page, q.limit, total) };
   }
 
@@ -62,12 +64,12 @@ export class CommentsController {
         const parent = await tx.selectFrom('comments').select('parent_id').where('id', '=', parentId).where('report_id', '=', p.id).where('deleted_at', 'is', null).executeTakeFirst();
         if (!parent || parent.parent_id !== null) throw new AppError('VALIDATION_ERROR', 'Balasan hanya bisa untuk komentar utama');
       }
-      const c = await tx.insertInto('comments').values({ report_id: p.id, user_id: user.id, parent_id: parentId, body: b.body, created_at: this.clock.now() }).returning('id').executeTakeFirstOrThrow();
+      const c = await tx.insertInto('comments').values({ report_id: p.id, user_id: user.id, parent_id: parentId, body: b.body, anonim: b.anonim, created_at: this.clock.now() }).returning('id').executeTakeFirstOrThrow();
       return { commentId: c.id, count: report.comment_count, ownerId: report.user_id };
     });
     if (result.ownerId !== user.id) {
       const me = await this.db.selectFrom('users').select('nama').where('id', '=', user.id).executeTakeFirstOrThrow();
-      await this.notifier.notify([{ user_id: result.ownerId, tipe: 'komentar', judul: `${me.nama} mengomentari laporanmu`, report_id: p.id }]);
+      await this.notifier.notify([{ user_id: result.ownerId, tipe: 'komentar', judul: `${b.anonim ? 'Seseorang' : me.nama} mengomentari laporanmu`, report_id: p.id }]);
     }
     return { msg: 'Komentar berhasil dikirim', data: { comment_id: result.commentId, comment_count: result.count } };
   }

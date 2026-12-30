@@ -43,6 +43,7 @@ export interface AiSummaries {
 }
 
 export interface Comments {
+  anonim: Generated<boolean>;
   body: string;
   created_at: Generated<Timestamp>;
   deleted_at: Timestamp | null;
@@ -119,6 +120,7 @@ export interface ReportMedia {
 export interface Reports {
   accuracy_m: number;
   alamat: string | null;
+  anonim: Generated<boolean>;
   benar_count: Generated<number>;
   comment_count: Generated<number>;
   created_at: Generated<Timestamp>;

@@ -39,6 +39,36 @@ describe('Report Management + Vote + Nearby', () => {
     expect(empty.body.meta).toEqual({ page: 1, limit: 15, total: 0, has_next: false });
   });
 
+  it('klien aplikasi: kirim ulang tidak menggandakan laporan/foto; anonim menutup identitas', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const mediaId = '22222222-2222-4222-8222-222222222222';
+    const c = await signUp(t, 'Pelapor Rahasia');
+    for (let i = 0; i < 2; i++) {
+      const res = await post(c, { report_id: id, anonim: 'true' }).expect(201);
+      expectContract(res, 'post', '/api/reports');
+      expect(res.body.data.report_id).toBe(id);
+      const foto = await t.http().post(`/api/reports/${id}/media`).set(c.auth).field('media_id', mediaId).attach('images', await jpeg(), 'a.jpg').expect(201);
+      expect(foto.body.data[0].media_id).toBe(mediaId);
+    }
+    expect((await post(b, { report_id: id }).expect(400)).body.msg).toBe('report_id sudah dipakai');
+
+    const orang = await t.http().get(`/api/reports/${id}`).set(b.auth).expect(200);
+    expectContract(orang, 'get', '/api/reports/{id}');
+    expect(orang.body.data).toMatchObject({ user: { user_id: null, nama: 'Anonim' }, media_count: 1 });
+    expect(JSON.stringify(orang.body)).not.toContain(c.id);
+    const mine = await t.http().get('/api/me/reports').set(c.auth).expect(200);
+    expectContract(mine, 'get', '/api/me/reports');
+    expect(mine.body.data).toHaveLength(1);
+
+    const kom = await t.http().post(`/api/reports/${id}/comments`).set(b.auth).send({ body: 'Hati-hati', anonim: true }).expect(201);
+    expectContract(kom, 'post', '/api/reports/{id}/comments');
+    const list = await t.http().get(`/api/reports/${id}/comments`).set(c.auth).expect(200);
+    expectContract(list, 'get', '/api/reports/{id}/comments');
+    expect(list.body.data[0].user).toEqual({ user_id: null, nama: 'Anonim' });
+    const notif = await t.http().get('/api/notifications').set(c.auth).expect(200);
+    expect(notif.body.data[0].judul).toBe('Seseorang mengomentari laporanmu');
+  });
+
   it('GPS kurang akurat, di luar Jakarta, kategori salah, foto rusak', async () => {
     const gps = await post(a, { accuracy_m: 150 }).expect(422);
     expectContract(gps, 'post', '/api/reports');

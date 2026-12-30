@@ -28,13 +28,17 @@ describe('konfigurasi', () => {
   });
 
   it('produksi menolak driver pengembangan & TRUST_PROXY kosong', () => {
-    expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow(/STORAGE_DRIVER[\s\S]*PUSH_DRIVER[\s\S]*MEDIA_BASE_URL[\s\S]*TRUST_PROXY/);
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow(/STORAGE_DRIVER[\s\S]*MEDIA_BASE_URL[\s\S]*TRUST_PROXY/);
   });
 
   it('driver eksternal wajib kredensialnya', () => {
     expect(() => loadEnv({ ...base, STORAGE_DRIVER: 's3' })).toThrow(/s3 butuh/);
     expect(() => loadEnv({ ...base, PUSH_DRIVER: 'fcm' })).toThrow(/fcm butuh/);
     expect(() => loadEnv({ ...base, AI_DRIVER: 'gradio' })).toThrow(/gradio butuh/);
+  });
+
+  it('produksi tanpa Firebase boleh: push hanya ke log', () => {
+    expect(loadEnv({ ...productionComplete, PUSH_DRIVER: 'log' }).PUSH_DRIVER).toBe('log');
   });
 
   it('produksi lengkap diterima', () => {

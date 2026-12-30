@@ -28,6 +28,7 @@ const envSchema = z
     /** Awalan URL publik foto, mis. `https://<ref>.supabase.co/storage/v1/object/public/media`. */
     MEDIA_BASE_URL: z.url().default('http://localhost:3000/media'),
 
+    /** `log` boleh di produksi: notifikasi in-app tetap jalan, hanya push ke HP yang tidak dikirim. */
     PUSH_DRIVER: z.enum(['log', 'fcm']).default('log'),
     FIREBASE_SERVICE_ACCOUNT_FILE: z.string().optional(),
 
@@ -52,7 +53,6 @@ const envSchema = z
     if (env.AI_DRIVER === 'gradio') need(!!env.AI_SERVICE_URL, 'AI_DRIVER', 'gradio butuh AI_SERVICE_URL');
     if (env.NODE_ENV === 'production') {
       need(env.STORAGE_DRIVER === 's3', 'STORAGE_DRIVER', 'produksi wajib s3 (Supabase Storage)');
-      need(env.PUSH_DRIVER === 'fcm', 'PUSH_DRIVER', 'produksi wajib fcm');
       need(env.THROTTLE_ENABLED, 'THROTTLE_ENABLED', 'produksi wajib pembatas request');
       need(env.MEDIA_BASE_URL.startsWith('https://'), 'MEDIA_BASE_URL', 'produksi wajib https');
     }

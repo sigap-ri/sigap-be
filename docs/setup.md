@@ -8,7 +8,7 @@ npm ci
 npm run dev          # Postgres tertanam (.data/dev-pg), migrasi otomatis, foto di .data/storage (/media), push ke log, AI mati
 npm run dev:reset    # hapus database lokal lalu mulai ulang
 ```
-- Alamat: `http://localhost:3000` · emulator Android: `http://10.0.2.2:3000`.
+- Alamat: `http://localhost:3000` · emulator/HP: `adb reverse tcp:3000 tcp:3000` lalu `http://localhost:3000`.
 - Akun: `POST /api/auth/signup`. Untuk mencoba siklus AI lokal, isi `AI_DRIVER=gradio` + `AI_SERVICE_URL` di `.env`.
 
 ## 2. Produksi (Supabase + hosting Node)
@@ -21,7 +21,8 @@ npm run dev:reset    # hapus database lokal lalu mulai ulang
 4. **Storage.** Buat bucket **publik** `media` di Supabase Storage, aktifkan S3 Connection, isi `S3_*` dan
    `MEDIA_BASE_URL=https://<ref>.supabase.co/storage/v1/object/public/media`.
 5. **JWT.** Isi `JWT_SECRET` (≥ 32 karakter acak).
-6. **Firebase.** `PUSH_DRIVER=fcm` + `FIREBASE_SERVICE_ACCOUNT_FILE`. Push kota dikirim ke topic `wilayah-{id}`;
+6. **Firebase (opsional).** Bawaan `PUSH_DRIVER=log`: notifikasi tetap tersimpan dan tampil di dalam aplikasi, tanpa push ke HP.
+   Untuk push: `PUSH_DRIVER=fcm` + `FIREBASE_SERVICE_ACCOUNT_FILE`. Push kota dikirim ke topic `wilayah-{id}`;
    aplikasi Android subscribe sendiri sesuai kota pantauan.
 7. **AI.** Setelah Space `sigap-ai` (Tahap 4) jalan: `AI_DRIVER=gradio`, `AI_SERVICE_URL`, `AI_SERVICE_TOKEN`.
 8. Jalankan: `NODE_ENV=production`, `TRUST_PROXY` eksplisit, `npm run build && node --env-file=.env dist/main.js`.

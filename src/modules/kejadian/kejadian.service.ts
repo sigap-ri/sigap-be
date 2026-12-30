@@ -1,8 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { type ExpressionBuilder, sql } from 'kysely';
 import { Clock, DAY } from '../../common/clock';
 import { AppError } from '../../common/errors';
 import { DATABASE, type Database, type Executor } from '../../db/database';
-import type { KategoriLaporan, StatusKejadian } from '../../db/types';
+import type { DB, KategoriLaporan, StatusKejadian } from '../../db/types';
+import { penulis } from '../../domain/anonim';
 import { jamWib } from '../../domain/geo';
 import type { Kronologi } from '../ai/kontrak';
 import { judulNotif, NotifierService } from '../notifications/notifier.service';
@@ -10,6 +12,8 @@ import { judulNotif, NotifierService } from '../notifications/notifier.service';
 /** Aturan kejadian (DATABASE.md » Kejadian). */
 export const PERPANJANG_MS = 3 * DAY;
 const SELESAI_MIN_VOTE = 3;
+/** Riwayat di aplikasi menyimpan kejadian yang sudah berakhir selama 90 hari. */
+const RIWAYAT_MS = 90 * DAY;
 
 /** Kronologi tersimpan (ISO) → tampilan API (`HH:mm` WIB). */
 export function formatKronologi(k: unknown) {
@@ -26,50 +30,108 @@ export class KejadianService {
     private readonly notifier: NotifierService,
   ) {}
 
-  /** Marker peta (query 5 DATABASE.md) dalam bbox, format GeoJSON [lng, lat]. */
-  async map(bbox: [number, number, number, number], kategori: KategoriLaporan | undefined) {
+  /** Kejadian + data turunan dari laporannya; `my_vote` dilihat dari [userId]. */
+  private query(userId: string) {
+    const laporan = (eb: ExpressionBuilder<DB & { k: DB['kejadian'] }, 'k'>) => eb.selectFrom('reports as r').whereRef('r.kejadian_id', '=', 'k.id').where('r.deleted_at', 'is', null);
+    return this.db
+      .selectFrom('kejadian as k')
+      .innerJoin('wilayah as w', 'w.id', 'k.wilayah_id')
+      .select(['k.id', 'k.judul', 'k.kategori', 'k.status', 'k.lat', 'k.lng', 'k.is_marker', 'k.jumlah_laporan', 'k.created_at', 'k.updated_at', 'k.berakhir_at', 'k.selesai_at', 'k.wilayah_id', 'w.nama as wilayah_nama'])
+      .select((eb) => [
+        laporan(eb).where('r.alamat', 'is not', null).select('r.alamat').orderBy('r.created_at').limit(1).as('alamat'),
+        laporan(eb).select((e) => e.fn.max('r.created_at').as('t')).as('laporan_terakhir_at'),
+        laporan(eb).select(sql<number>`coalesce(sum(r.comment_count), 0)::int`.as('n')).as('comment_count'),
+        laporan(eb).innerJoin('report_media as m', 'm.report_id', 'r.id').select((e) => e.fn.countAll<number>().as('n')).as('media_count'),
+        eb.selectFrom('kejadian_votes as v').whereRef('v.kejadian_id', '=', 'k.id').where('v.value', '=', 1).select((e) => e.fn.countAll<number>().as('n')).as('konfirmasi_count'),
+        eb.selectFrom('kejadian_votes as v').whereRef('v.kejadian_id', '=', 'k.id').where('v.user_id', '=', userId).select('v.value').as('my_vote'),
+      ]);
+  }
+
+  private toItem(k: Awaited<ReturnType<ReturnType<KejadianService['query']>['executeTakeFirstOrThrow']>>) {
+    const { id, wilayah_id, wilayah_nama, ...rest } = k;
+    return {
+      kejadian_id: id,
+      ...rest,
+      wilayah: { wilayah_id, nama: wilayah_nama },
+      laporan_terakhir_at: k.laporan_terakhir_at ?? k.created_at,
+      comment_count: k.comment_count ?? 0,
+      media_count: k.media_count ?? 0,
+      konfirmasi_count: k.konfirmasi_count ?? 0,
+      my_vote: k.my_vote ?? 0,
+    };
+  }
+
+  /**
+   * Marker peta (query 5 DATABASE.md) dalam bbox, format GeoJSON [lng, lat]. [semua] ikut menyertakan kejadian yang
+   * belum jadi marker dan yang berakhir ≤ 90 hari (daftar & Riwayat aplikasi).
+   */
+  async map(userId: string, bbox: [number, number, number, number], kategori: KategoriLaporan | undefined, semua: boolean) {
     const now = this.clock.now();
     const [minLng, minLat, maxLng, maxLat] = bbox;
-    let q = this.db
-      .selectFrom('kejadian')
-      .select(['id', 'lat', 'lng', 'judul', 'kategori', 'status', 'jumlah_laporan'])
-      .where('is_marker', '=', true)
-      .where('lng', '>=', minLng)
-      .where('lng', '<=', maxLng)
-      .where('lat', '>=', minLat)
-      .where('lat', '<=', maxLat)
+    let q = this.query(userId)
+      .where('k.lng', '>=', minLng)
+      .where('k.lng', '<=', maxLng)
+      .where('k.lat', '>=', minLat)
+      .where('k.lat', '<=', maxLat)
       .where((eb) =>
         eb.or([
-          eb.and([eb('status', '=', 'aktif'), eb('berakhir_at', '>', now)]),
-          eb.and([eb('status', '=', 'selesai'), eb('selesai_at', '>', new Date(now.getTime() - DAY))]),
+          eb.and([eb('k.status', '=', 'aktif'), eb('k.berakhir_at', '>', now)]),
+          semua
+            ? eb.and([eb('k.status', '!=', 'aktif'), eb('k.updated_at', '>', new Date(now.getTime() - RIWAYAT_MS))])
+            : eb.and([eb('k.status', '=', 'selesai'), eb('k.selesai_at', '>', new Date(now.getTime() - DAY))]),
         ]),
       );
-    if (kategori) q = q.where('kategori', '=', kategori);
-    const rows = await q.limit(1000).execute();
+    if (!semua) q = q.where('k.is_marker', '=', true);
+    if (kategori) q = q.where('k.kategori', '=', kategori);
+    const rows = await q.orderBy('k.updated_at', 'desc').limit(1000).execute();
     return {
       type: 'FeatureCollection' as const,
       features: rows.map((k) => ({
         type: 'Feature' as const,
         geometry: { type: 'Point' as const, coordinates: [k.lng, k.lat] },
-        properties: { kejadian_id: k.id, judul: k.judul, kategori: k.kategori, status: k.status, jumlah_laporan: k.jumlah_laporan },
+        properties: this.toItem(k),
       })),
     };
   }
 
   async detail(userId: string, id: string) {
-    const k = await this.db
-      .selectFrom('kejadian')
-      .select(['id', 'judul', 'kategori', 'status', 'urgensi_max', 'lat', 'lng', 'is_marker', 'jumlah_laporan', 'pendukung_unik', 'kronologi', 'berakhir_at', 'selesai_at'])
-      .where('id', '=', id)
-      .executeTakeFirst();
+    const k = await this.query(userId).select(['k.urgensi_max', 'k.pendukung_unik', 'k.kronologi']).where('k.id', '=', id).executeTakeFirst();
     if (!k) throw notFound();
-    const [votes, mine, laporan] = await Promise.all([
+    const [votes, laporan, media] = await Promise.all([
       this.votes24j(this.db, id),
-      this.db.selectFrom('kejadian_votes').select('value').where('kejadian_id', '=', id).where('user_id', '=', userId).executeTakeFirst(),
-      this.db.selectFrom('reports').select(['id as report_id', 'deskripsi', 'urgensi', 'created_at']).where('kejadian_id', '=', id).where('deleted_at', 'is', null).orderBy('created_at').execute(),
+      this.db
+        .selectFrom('reports as r')
+        .innerJoin('users as u', 'u.id', 'r.user_id')
+        .select(['r.id', 'r.deskripsi', 'r.urgensi', 'r.created_at', 'r.comment_count', 'r.user_id', 'u.nama', 'r.anonim'])
+        .where('r.kejadian_id', '=', id)
+        .where('r.deleted_at', 'is', null)
+        .orderBy('r.created_at')
+        .execute(),
+      this.db
+        .selectFrom('report_media as m')
+        .innerJoin('reports as r', 'r.id', 'm.report_id')
+        .select(['m.report_id', 'm.id as media_id', 'm.url', 'm.thumb_url'])
+        .where('r.kejadian_id', '=', id)
+        .where('r.deleted_at', 'is', null)
+        .orderBy('m.created_at')
+        .execute(),
     ]);
-    const { id: kejadianId, kronologi, ...rest } = k;
-    return { kejadian_id: kejadianId, ...rest, ...votes, my_vote: mine?.value ?? 0, kronologi: formatKronologi(kronologi), laporan };
+    return {
+      ...this.toItem(k),
+      urgensi_max: k.urgensi_max,
+      pendukung_unik: k.pendukung_unik,
+      ...votes,
+      kronologi: formatKronologi(k.kronologi),
+      laporan: laporan.map((r) => ({
+        report_id: r.id,
+        deskripsi: r.deskripsi,
+        urgensi: r.urgensi,
+        comment_count: r.comment_count,
+        user: penulis(userId, r),
+        media: media.filter((m) => m.report_id === r.id).map(({ media_id, url, thumb_url }) => ({ media_id, url, thumb_url })),
+        created_at: r.created_at,
+      })),
+    };
   }
 
   /**

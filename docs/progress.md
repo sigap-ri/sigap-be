@@ -104,3 +104,11 @@ Folder `backend/` repo frontend dipindah ke sini (SIGAPRI_FE CLAUDE.md » Keputu
 - **Disesuaikan:** `README.md` (repo mandiri), `package.json` (skrip `fixtures:*`), `src/cli/seed-demo.ts` (jalur snapshot + `citizenPhones`), `src/cli/dev-local.ts` (log akun warga contoh berumur > 7 hari), komentar jalur `backend/…` di `src/cli/{create-panel-user,migrate}.ts`, `src/config/env.ts`, `src/db/{embedded-postgres,migrator}.ts`, `test/setup/contract.ts`, `test/e2e/fe-contract.e2e-spec.ts`, `migrations/0001_init.sql` (komentar saja; belum pernah dijalankan di produksi), `openapi.yaml` (komentar enum).
 - **Verifikasi:** `npm ci` bersih (`npm audit --omit=dev`: 0 kerentanan; 22 temuan hanya di alat pengembangan, dilaporkan CI tanpa menggagalkan) → `npm run check` hijau: 289/289 uji, cakupan baris 95,01%, OpenAPI valid, tipe DB cocok → `npm run dev:reset` dari lokasi baru → uji asap Android dari repo frontend ke server ini: 38 permintaan lulus.
 - Tidak disalin (dibuat ulang otomatis): `node_modules/`, `dist/`, `dist-tools/`, `coverage/`, `.data/` (database & kunci dev lokal).
+
+### API untuk aplikasi Android — 2026-12-27
+Menyambungkan `sigap-android` (varian prod) ke backend ini. **API baru / field baru** ada di `openapi.yaml`.
+- **Baru:** `migrations/0005_anonim.sql` (laporan & komentar anonim), `src/domain/anonim.ts`.
+- **Berubah:** `.env.example`, `README.md`, `openapi.yaml`, `src/cli/dev-local.ts`, `src/config/env.ts` + spec (`PUSH_DRIVER=log` boleh di produksi), `src/db/types.ts`
+  (dibangkitkan), `src/modules/{comments/comments.controller,kejadian/kejadian.controller,kejadian/kejadian.service,me/me.controller,reports/reports.controller,reports/reports.service}.ts`,
+  `test/e2e/{reports,siklus-kejadian}.e2e-spec.ts`, `docs/{setup,integrasi-fe,progress}.md`.
+- **Dicek:** `npm run check` hijau, 8 suite / 53 uji.
