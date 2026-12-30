@@ -124,7 +124,7 @@ describe('Siklus AI (kontrak sigap-ai) + Kejadian + Peta + Summary', () => {
     expectContract(map, 'get', '/api/map/kejadian');
     expect(map.body.data.features.map((f: { properties: { kejadian_id: string } }) => f.properties.kejadian_id)).toEqual([K_LAMA]);
     expect(map.body.data.features[0].geometry.coordinates).toEqual([106.8109, -6.2612]);
-    expect(map.body.data.features[0].properties).toMatchObject({ is_marker: true, wilayah: { nama: 'Jakarta Selatan' }, konfirmasi_count: 0, my_vote: 0, media_count: 0 });
+    expect(map.body.data.features[0].properties).toMatchObject({ is_marker: true, wilayah: { nama: 'Jakarta Selatan' }, konfirmasi_count: 0, my_vote: 0, media_count: 0, thumb_url: null });
     const semua = await t.http().get('/api/map/kejadian?bbox=106.7,-6.4,106.9,-6.1&semua=true').set(v.auth).expect(200);
     expectContract(semua, 'get', '/api/map/kejadian');
     expect(semua.body.data.features.map((f: { properties: { kejadian_id: string } }) => f.properties.kejadian_id).sort()).toEqual([K_LAMA, K_BARU]);
