@@ -42,6 +42,7 @@ export class KejadianService {
         laporan(eb).select((e) => e.fn.max('r.created_at').as('t')).as('laporan_terakhir_at'),
         laporan(eb).select(sql<number>`coalesce(sum(r.comment_count), 0)::int`.as('n')).as('comment_count'),
         laporan(eb).innerJoin('report_media as m', 'm.report_id', 'r.id').select((e) => e.fn.countAll<number>().as('n')).as('media_count'),
+        laporan(eb).innerJoin('report_media as m', 'm.report_id', 'r.id').select('m.thumb_url').orderBy('m.created_at').limit(1).as('thumb_url'),
         eb.selectFrom('kejadian_votes as v').whereRef('v.kejadian_id', '=', 'k.id').where('v.value', '=', 1).select((e) => e.fn.countAll<number>().as('n')).as('konfirmasi_count'),
         eb.selectFrom('kejadian_votes as v').whereRef('v.kejadian_id', '=', 'k.id').where('v.user_id', '=', userId).select('v.value').as('my_vote'),
       ]);

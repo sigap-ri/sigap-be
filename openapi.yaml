@@ -693,7 +693,7 @@ components:
     KejadianItem:
       type: object
       description: Field selain kejadian_id, judul, kategori, status, jumlah_laporan adalah API baru (di luar API docs)
-      required: [kejadian_id, judul, kategori, status, jumlah_laporan, lat, lng, is_marker, alamat, wilayah, created_at, updated_at, laporan_terakhir_at, berakhir_at, selesai_at, comment_count, media_count, konfirmasi_count, my_vote]
+      required: [kejadian_id, judul, kategori, status, jumlah_laporan, lat, lng, is_marker, alamat, wilayah, created_at, updated_at, laporan_terakhir_at, berakhir_at, selesai_at, comment_count, media_count, thumb_url, konfirmasi_count, my_vote]
       properties:
         kejadian_id: { $ref: '#/components/schemas/Uuid' }
         judul: { type: [string, 'null'] }
@@ -712,6 +712,7 @@ components:
         selesai_at: { $ref: '#/components/schemas/TimeOrNull' }
         comment_count: { type: integer }
         media_count: { type: integer }
+        thumb_url: { type: [string, 'null'], description: Foto pertama dari laporannya }
         konfirmasi_count: { type: integer, description: Vote "Masih terjadi" (semua waktu) }
         my_vote: { $ref: '#/components/schemas/VoteValue' }
     ReportItem:
