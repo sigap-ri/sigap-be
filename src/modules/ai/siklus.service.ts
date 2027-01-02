@@ -27,7 +27,7 @@ export class SiklusService {
     @Optional() @Inject(AiClient) private readonly ai: AiClient | null,
   ) {}
 
-  /** Jalankan siklus untuk kota yang jatuh tempo, berurutan (tidak 5 kota sekaligus — limit token Groq). */
+  /** Jalankan siklus untuk kota yang jatuh tempo, berurutan (tidak sekaligus — limit token Groq). */
   async jalankanYangJatuhTempo(): Promise<Record<number, HasilSiklus>> {
     const hasil: Record<number, HasilSiklus> = {};
     const wilayah = await this.db.selectFrom('wilayah').select('id').orderBy('id').execute();

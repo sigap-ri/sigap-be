@@ -33,7 +33,10 @@ async function main(): Promise<void> {
   try {
     const wilayah = await handle.db.selectFrom('wilayah').select(['id', 'nama']).execute();
     for (const w of wilayah) {
-      const f = fc.features?.find((x) => Object.values(x.properties ?? {}).some((v) => typeof v === 'string' && v.toLowerCase().includes(w.nama.toLowerCase())));
+      // Nama persis didahulukan: "Riau" juga termuat di "Kepulauan Riau".
+      const cari = (cocok: (v: string) => boolean) => fc.features?.find((x) => Object.values(x.properties ?? {}).some((v) => typeof v === 'string' && cocok(v.toLowerCase())));
+      const nama = w.nama.toLowerCase();
+      const f = cari((v) => v === nama) ?? cari((v) => v.includes(nama));
       if (!f?.geometry || !['Polygon', 'MultiPolygon'].includes(f.geometry.type)) {
         console.warn(`Lewati ${w.nama}: tidak ada feature Polygon/MultiPolygon yang cocok`);
         continue;

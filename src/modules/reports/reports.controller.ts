@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { AppError } from '../../common/errors';
-import { parse, ZodPipe, zIdParam, zLat, zLng, zPaging } from '../../common/validation';
+import { parse, WILAYAH_MAKS, ZodPipe, zIdParam, zLat, zLng, zPaging } from '../../common/validation';
 import { type AuthUser, CurrentUser } from '../../security/auth';
 import type { UploadFile } from '../storage/photo-processor';
 import { MAX_MEDIA, ReportsService } from './reports.service';
@@ -16,7 +16,7 @@ const zAlamat = z.string().trim().max(255, 'Alamat maksimal 255 karakter');
 const PHOTOS = FilesInterceptor('images', 10, { limits: { fileSize: 2 * 1024 * 1024, files: MAX_MEDIA } });
 
 const FeedQuery = z.strictObject({
-  wilayah_id: z.coerce.number().int().min(1).max(5).optional(),
+  wilayah_id: z.coerce.number().int().min(1).max(WILAYAH_MAKS).optional(),
   kategori: zKategori.optional(),
   sort: z.enum(['terbaru', 'populer']).default('terbaru'),
   ...zPaging,

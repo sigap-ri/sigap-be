@@ -1,3 +1,5 @@
+import { WILAYAH_MAKS } from '../../src/common/validation';
+import { WilayahService } from '../../src/modules/wilayah/wilayah.service';
 import { expectContract } from '../setup/contract';
 import { createReport, jpeg, makeAdmin, signUp, startTestApp, type TestApp, type User } from '../setup/test-app';
 
@@ -12,16 +14,45 @@ describe('Profil, Wilayah, Komentar, Notifikasi', () => {
   });
   afterAll(() => t.close());
 
-  it('wilayah: daftar publik 5 kota, resolve GPS', async () => {
+  it('wilayah: daftar publik, resolve GPS', async () => {
     const list = await t.http().get('/api/wilayah').expect(200);
     expectContract(list, 'get', '/api/wilayah');
-    expect(list.body.data).toHaveLength(5);
+    expect(list.body.data).toHaveLength(WILAYAH_MAKS);
     const ok = await t.http().get('/api/wilayah/resolve?lat=-6.2607&lng=106.8134').set(a.auth).expect(200);
     expectContract(ok, 'get', '/api/wilayah/resolve');
     expect(ok.body.data).toEqual({ wilayah_id: 3, nama: 'Jakarta Selatan' });
-    const out = await t.http().get('/api/wilayah/resolve?lat=-6.9&lng=107.6').set(a.auth).expect(422);
+    const out = await t.http().get('/api/wilayah/resolve?lat=-7.8&lng=110.37').set(a.auth).expect(422);
     expectContract(out, 'get', '/api/wilayah/resolve');
-    expect(out.body).toEqual({ msg: 'Sigap RI baru tersedia untuk DKI Jakarta', code: 'OUTSIDE_JAKARTA' });
+    expect(out.body).toEqual({ msg: 'Sigap RI belum tersedia di wilayah ini', code: 'OUTSIDE_JAKARTA' });
+  });
+
+  it.each([
+    ['Kajen, Kab. Pekalongan', -7.029, 109.583, 'Jawa Tengah'],
+    ['Cepu', -7.15, 111.59, 'Jawa Tengah'],
+    ['Bandung', -6.917, 107.619, 'Jawa Barat'],
+    ['Depok', -6.4, 106.82, 'Jawa Barat'],
+    ['Ngawi', -7.4, 111.45, 'Jawa Timur'],
+    ['Banda Aceh', 5.55, 95.32, 'Aceh'],
+    ['Medan', 3.595, 98.672, 'Sumatera Utara'],
+    ['Padang', -0.947, 100.417, 'Sumatera Barat'],
+    ['Pekanbaru', 0.507, 101.447, 'Riau'],
+    ['Batam', 1.13, 104.05, 'Kepulauan Riau'],
+    ['Sungai Penuh', -2.06, 101.39, 'Jambi'],
+    ['Curup', -3.47, 102.52, 'Bengkulu'],
+    ['Lubuklinggau', -3.3, 102.86, 'Sumatera Selatan'],
+    ['Pangkalpinang', -2.13, 106.116, 'Kepulauan Bangka Belitung'],
+    ['Bandar Lampung', -5.43, 105.26, 'Lampung'],
+  ])('wilayah: %s', async (_kota, lat, lng, nama) => {
+    expect((await t.app.get(WilayahService).resolve(lat, lng)).nama).toBe(nama);
+  });
+
+  it('wilayah luar Jakarta: bisa dipantau dan dibaca ringkasannya, id asing ditolak', async () => {
+    const w = await t.http().put('/api/me/wilayah-pantauan').set(a.auth).send({ wilayah_ids: [6, WILAYAH_MAKS] }).expect(200);
+    expectContract(w, 'put', '/api/me/wilayah-pantauan');
+    const s = await t.http().get(`/api/ai/summary?wilayah_id=6`).set(a.auth).expect(200);
+    expectContract(s, 'get', '/api/ai/summary');
+    expect(s.body.data.wilayah).toEqual({ wilayah_id: 6, nama: 'Jawa Tengah' });
+    await t.http().put('/api/me/wilayah-pantauan').set(a.auth).send({ wilayah_ids: [WILAYAH_MAKS + 1] }).expect(400);
   });
 
   it('profil: get, ubah nama + foto, kota pantauan, laporanku', async () => {

@@ -12,7 +12,8 @@ const patterns = lines('banned-words.txt').map((p) => new RegExp(p, 'i'));
 const allowed = lines('banned-words-allow.txt');
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-tools', 'coverage', '.data', '.git']);
 // CLAUDE.md wajib menyebut kata terlarang untuk menjelaskan aturannya (sama dengan repo frontend: tidak dipindai).
-const SKIP_FILES = new Set(['CLAUDE.md']);
+// .env berisi kredensial: baris yang cocok akan tercetak ke terminal.
+const SKIP_FILES = new Set(['CLAUDE.md', '.env']);
 const TEXT = /\.(ts|js|mjs|cjs|json|sql|md|txt|yaml|yml|toml|example)$/i;
 
 const problems = [];

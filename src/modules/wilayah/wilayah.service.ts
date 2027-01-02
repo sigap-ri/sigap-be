@@ -16,7 +16,7 @@ export class WilayahService {
     return this.db.selectFrom('wilayah').select(['id as wilayah_id', 'nama']).orderBy('id').execute();
   }
 
-  /** Kota DKI yang memuat titik GPS (point-in-polygon ke `wilayah.boundary`). Di luar 5 kota → OUTSIDE_JAKARTA. */
+  /** Wilayah yang memuat titik GPS (point-in-polygon ke `wilayah.boundary`, urut id). Di luar semuanya → OUTSIDE_JAKARTA. */
   async resolve(lat: number, lng: number): Promise<WilayahRef> {
     const rows = await this.db.selectFrom('wilayah').select(['id', 'nama', 'boundary']).orderBy('id').execute();
     const hit = rows.find((w) => pointInGeometry(lat, lng, w.boundary as unknown as Geometry));

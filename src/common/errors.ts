@@ -12,7 +12,7 @@ const ERRORS = {
   KEJADIAN_CLOSED: { status: 409, message: 'Kejadian sudah selesai atau kedaluwarsa' },
   PAYLOAD_TOO_LARGE: { status: 413, message: 'Ukuran foto maksimal 2 MB' },
   FIELD_LOCKED: { status: 422, message: 'Kategori dan lokasi tidak bisa diubah' },
-  OUTSIDE_JAKARTA: { status: 422, message: 'Sigap RI baru tersedia untuk DKI Jakarta' },
+  OUTSIDE_JAKARTA: { status: 422, message: 'Sigap RI belum tersedia di wilayah ini' },
   GPS_INACCURATE: { status: 422, message: 'Lokasi GPS kurang akurat, coba di tempat terbuka' },
   MEDIA_LIMIT: { status: 422, message: 'Maksimal 3 foto per laporan' },
   RATE_LIMITED: { status: 429, message: 'Terlalu banyak permintaan. Coba lagi nanti' },

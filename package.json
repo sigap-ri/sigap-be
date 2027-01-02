@@ -25,7 +25,8 @@
     "check:unused": "knip --no-progress",
     "check": "npm run check:words && npm run check:openapi && npm run lint && npm run typecheck && npm run check:unused && npm run check:types && npm run test:cov",
     "admin:create": "npm run build && node --env-file=.env dist/cli/create-admin.js",
-    "wilayah:import": "npm run build && node --env-file=.env dist/cli/import-wilayah.js"
+    "wilayah:import": "npm run build && node --env-file=.env dist/cli/import-wilayah.js",
+    "seed:contoh": "npm run build && node --env-file=.env dist/cli/seed-contoh.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1152.0",

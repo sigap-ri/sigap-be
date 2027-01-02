@@ -32,6 +32,8 @@ export const zIdParam = z.strictObject({ id: z.uuid() });
 export const zPaging = { page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(50).default(15) };
 export const zLat = z.coerce.number().min(-90).max(90);
 export const zLng = z.coerce.number().min(-180).max(180);
+/** Id terakhir di tabel `wilayah` (migrasi 0006); naikkan bersama migrasi yang menambah wilayah. */
+export const WILAYAH_MAKS = 18;
 
 /** `meta` paging untuk respons daftar. */
 export function pageMeta(page: number, limit: number, total: number) {

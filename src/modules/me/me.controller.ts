@@ -3,7 +3,7 @@ import { Body, Controller, Get, Inject, Patch, Put, Query, UploadedFile, UseInte
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { AppError } from '../../common/errors';
-import { parse, ZodPipe, zPaging } from '../../common/validation';
+import { parse, WILAYAH_MAKS, ZodPipe, zPaging } from '../../common/validation';
 import { ENV } from '../../config/config.module';
 import type { Env } from '../../config/env';
 import { DATABASE, type Database } from '../../db/database';
@@ -16,7 +16,7 @@ import { processPhoto, type UploadFile } from '../storage/photo-processor';
 const ProfileBody = z.strictObject({ nama: z.string().trim().min(3, 'Nama minimal 3 karakter').max(100, 'Nama maksimal 100 karakter').optional() });
 const WilayahBody = z.strictObject({
   wilayah_ids: z
-    .array(z.number().int().min(1, 'Wilayah tidak dikenal').max(5, 'Wilayah tidak dikenal'), 'Pilih minimal 1 kota')
+    .array(z.number().int().min(1, 'Wilayah tidak dikenal').max(WILAYAH_MAKS, 'Wilayah tidak dikenal'), 'Pilih minimal 1 kota')
     .min(1, 'Pilih minimal 1 kota')
     .max(5, 'Maksimal 5 kota')
     .refine((ids) => new Set(ids).size === ids.length, 'Kota tidak boleh dipilih dua kali'),

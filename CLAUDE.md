@@ -1,7 +1,7 @@
 # SIGAP RI Backend — aturan untuk Claude Code
 
 ## Produk dalam satu paragraf
-SIGAP RI (Fase 1) = forum laporan kejadian warga DKI Jakarta. Warga login email + password, melapor (kategori,
+SIGAP RI (Fase 1) = forum laporan kejadian warga DKI Jakarta, Jawa Tengah/Barat/Timur, dan Sumatra. Warga login email + password, melapor (kategori,
 urgensi, deskripsi, GPS, 0–3 foto), vote Benar/Tidak benar, dan berkomentar. Siklus AI menggabungkan laporan menjadi
 **kejadian**; kejadian yang cukup didukung tampil sebagai marker di peta. Repo ini = **backend NestJS** untuk aplikasi
 Android (repo `sigap-android`). Logika AI (embedding, merge, LLM) ada di repo `sigap-ai` yang stateless.
