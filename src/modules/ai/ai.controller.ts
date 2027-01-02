@@ -1,10 +1,10 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { ZodPipe } from '../../common/validation';
+import { WILAYAH_MAKS, ZodPipe } from '../../common/validation';
 import { DATABASE, type Database } from '../../db/database';
 import { formatKronologi } from '../kejadian/kejadian.service';
 
-const SummaryQuery = z.strictObject({ wilayah_id: z.coerce.number('Wilayah tidak dikenal').int('Wilayah tidak dikenal').min(1, 'Wilayah tidak dikenal').max(5, 'Wilayah tidak dikenal') });
+const SummaryQuery = z.strictObject({ wilayah_id: z.coerce.number('Wilayah tidak dikenal').int('Wilayah tidak dikenal').min(1, 'Wilayah tidak dikenal').max(WILAYAH_MAKS, 'Wilayah tidak dikenal') });
 
 interface SummaryContent {
   rekomendasi?: string;

@@ -58,7 +58,7 @@ const zKronologi = z.array(z.object({ waktu: z.iso.datetime({ offset: true }), r
 /** Respons siklus. Field tambahan dari versi AI yang lebih baru diabaikan (z.object, bukan strict). */
 export const siklusResponseSchema = z.object({
   versi_kontrak: z.literal(VERSI_KONTRAK),
-  wilayah_id: z.number().int().min(1).max(5),
+  wilayah_id: z.number().int().min(1),
   ai_available: z.boolean(),
   laporan: z.array(z.object({ id: z.uuid(), kejadian_id: z.uuid().nullable(), embedding: zEmbedding.nullable(), is_relevan: z.boolean().nullable() })),
   kejadian: z.array(

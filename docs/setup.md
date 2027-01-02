@@ -15,8 +15,8 @@ npm run dev:reset    # hapus database lokal lalu mulai ulang
 1. **Database.** Isi `DATABASE_URL` (koneksi langsung), lalu `npm run db:migrate`.
    **Perhatian:** migrasi `0004_fase1.sql` **menghapus semua tabel skema lama** di skema `app` (incident, OTP, panel,
    dsb.) dan membuat ERD Fase 1. Data lama tidak dipindahkan. Backup dulu bila datanya masih dibutuhkan.
-2. **Batas kota.** Seed 0004 memakai kotak kasar (SEMENTARA). Ganti dengan GeoJSON batas kota asli:
-   `npm run wilayah:import -- <file.geojson>` (FeatureCollection; properti feature memuat nama kota, mis. "Jakarta Selatan").
+2. **Batas wilayah.** Seed 0004 (kota DKI) dan 0006 (provinsi) memakai batas kasar (SEMENTARA). Ganti dengan GeoJSON asli:
+   `npm run wilayah:import -- <file.geojson>` (FeatureCollection; properti feature memuat nama wilayah, mis. "Jakarta Selatan" atau "Jawa Tengah").
 3. **Admin.** Isi `ADMIN_EMAIL`, `ADMIN_PASSWORD` di `.env` → `npm run admin:create`.
 4. **Storage.** Buat bucket **publik** `media` di Supabase Storage, aktifkan S3 Connection, isi `S3_*` dan
    `MEDIA_BASE_URL=https://<ref>.supabase.co/storage/v1/object/public/media`.

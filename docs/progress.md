@@ -14,6 +14,18 @@ Log sebelum 2026-12-01 menjelaskan desain lama (OTP, incident, panel instansi) y
 
 ## Log
 
+### Wilayah Jawa dan Sumatra + data contoh — 2027-01-02 (permintaan pemilik proyek)
+- Migrasi `0006_wilayah_jawa_sumatra.sql`: 13 provinsi (id 6–18), batas kasar SEMENTARA. **Sudah dijalankan di Supabase.**
+- Batas id wilayah 1–5 → `WILAYAH_MAKS` (18); respons siklus AI menerima id ≥ 1 (sama dengan sigap-ai). Kode
+  `OUTSIDE_JAKARTA` tetap (dipakai Android), pesannya jadi "Sigap RI belum tersedia di wilayah ini".
+- `npm run seed:contoh -- <wilayah...>`: laporan contoh, 5 kejadian per wilayah. Sudah dijalankan di Supabase untuk 13 wilayah.
+- `wilayah:import` mendahulukan nama persis ("Riau" juga termuat di "Kepulauan Riau").
+- `check:words` tidak lagi memindai `.env`: baris yang cocok (koneksi database) tercetak ke terminal.
+- File: `migrations/0006_*.sql`, `src/cli/{seed-contoh,import-wilayah}.ts`, `src/common/{errors,validation}.ts`,
+  `src/modules/{ai,me,reports,wilayah}/*`, `test/e2e/*`, `scripts/check-words.mjs`, `openapi.yaml`, `package.json`,
+  `CLAUDE.md`, `docs/{integrasi-fe,setup,progress}.md`, `../Documentation/DATABASE.md`.
+- Hasil uji: `../Documentation/Laporan Uji Siklus AI - 2 Jan 2027.md`. `npm run check` hijau (8 suite / 69 uji).
+
 ### Swagger + `npm run start:dev` — 2026-12-04 (permintaan pemilik proyek)
 - **API baru (di luar API docs, mati bila `NODE_ENV=production`):** `GET /api/docs` (Swagger UI) dan `GET /api/docs-json`
   (OpenAPI JSON, bisa diimpor Postman). Isinya `openapi.yaml` apa adanya (validasi memakai zod, jadi pindai decorator

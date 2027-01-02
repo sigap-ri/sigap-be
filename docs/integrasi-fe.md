@@ -34,7 +34,7 @@ Dokumen ini berisi hal yang **tidak terlihat dari kontrak**: aturan main, pembag
 | `KEJADIAN_CLOSED` | 409 | Vote kejadian yang sudah selesai/kedaluwarsa |
 | `PAYLOAD_TOO_LARGE` | 413 | Foto > 2 MB atau body JSON > 64 KB |
 | `FIELD_LOCKED` | 422 | Mengubah kategori/lokasi laporan |
-| `OUTSIDE_JAKARTA` | 422 | Koordinat di luar DKI Jakarta |
+| `OUTSIDE_JAKARTA` | 422 | Koordinat di luar wilayah yang dilayani (DKI Jakarta, Jawa Tengah/Barat/Timur, Sumatra) |
 | `GPS_INACCURATE` | 422 | `accuracy_m` > 100 |
 | `MEDIA_LIMIT` | 422 | Lebih dari 3 foto per laporan |
 | `RATE_LIMITED` | 429 | Terlalu banyak request (lihat §8) |
@@ -88,7 +88,8 @@ Hapus token lokal **walaupun** request logout gagal (mis. offline).
 
 ## 4. Format data
 
-- ID = UUID (string), kecuali `wilayah_id` = angka 1–5: 1 Jakarta Pusat, 2 Utara, 3 Selatan, 4 Barat, 5 Timur.
+- ID = UUID (string), kecuali `wilayah_id` = angka: 1–5 kota DKI (1 Jakarta Pusat, 2 Utara, 3 Selatan, 4 Barat, 5 Timur), 6 ke atas
+  provinsi (6 Jawa Tengah, 7 Jawa Barat, 8 Jawa Timur, 9–18 Sumatra). Daftar lengkap: `GET /api/wilayah`.
 - Waktu = ISO 8601 UTC (akhiran `Z`). Ubah ke WIB saat ditampilkan. Pengecualian: `kronologi[].waktu` sudah `HH:mm` WIB.
 - Paging: `page` (mulai 1) dan `limit` (bawaan 15, maks 50). Lanjut muat selama `meta.has_next` = true.
 - Peta (`GET /api/map/kejadian`) berformat GeoJSON: **`coordinates` = `[lng, lat]`**, urutannya terbalik dari kebiasaan.
@@ -101,7 +102,7 @@ Hapus token lokal **walaupun** request logout gagal (mis. offline).
 - `POST /api/reports` memakai **multipart/form-data**: `kategori`, `urgensi`, `deskripsi`, `alamat` (opsional), `lat`,
   `lng`, `accuracy_m`, dan `images` (0–3 file).
 - Foto laporan dan foto profil maks **2 MB per file**. Kompres di HP sebelum unggah.
-- `accuracy_m` maks 100 meter (`GPS_INACCURATE`). Koordinat harus di DKI Jakarta (`OUTSIDE_JAKARTA`).
+- `accuracy_m` maks 100 meter (`GPS_INACCURATE`). Koordinat harus di wilayah yang dilayani (`OUTSIDE_JAKARTA`).
 - Setelah dibuat, **kategori dan lokasi terkunci**. Form edit hanya menampilkan `deskripsi`, `urgensi`, `alamat`.
 - Maks **5 laporan per jam** per pengguna (`RATE_LIMITED`).
 - Tambah foto belakangan: `POST /api/reports/:id/media`. Total tetap maks 3 per laporan.

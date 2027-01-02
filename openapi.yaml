@@ -96,7 +96,7 @@ paths:
   /api/me/wilayah-pantauan:
     put:
       summary: Set Kota Pantauan
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [wilayah_ids], properties: { wilayah_ids: { type: array, items: { type: integer, minimum: 1, maximum: 5 }, minItems: 1, maxItems: 5 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [wilayah_ids], properties: { wilayah_ids: { type: array, items: { type: integer, minimum: 1, maximum: 18 }, minItems: 1, maxItems: 5 } } } } } }
       responses:
         '200':
           description: Tersimpan
@@ -143,7 +143,7 @@ paths:
       summary: Get All Wilayah
       security: []
       responses:
-        '200': { description: 5 kota DKI, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Msg' }, { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/WilayahRef' } } } }] } } } }
+        '200': { description: 5 kota DKI + provinsi Jawa Tengah/Barat/Timur dan Sumatra, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Msg' }, { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/WilayahRef' } } } }] } } } }
   /api/wilayah/resolve:
     get:
       summary: Resolve Wilayah dari GPS
@@ -158,7 +158,7 @@ paths:
     get:
       summary: Get All Report (feed)
       parameters:
-        - { name: wilayah_id, in: query, schema: { type: integer, minimum: 1, maximum: 5 } }
+        - { name: wilayah_id, in: query, schema: { type: integer, minimum: 1, maximum: 18 } }
         - { name: kategori, in: query, schema: { $ref: '#/components/schemas/Kategori' } }
         - { name: sort, in: query, schema: { enum: [terbaru, populer], default: terbaru } }
         - { $ref: '#/components/parameters/page' }
@@ -522,7 +522,7 @@ paths:
   /api/ai/summary:
     get:
       summary: Get AI Summary (hasil siklus AI terakhir satu kota)
-      parameters: [{ name: wilayah_id, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 5 } }]
+      parameters: [{ name: wilayah_id, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 18 } }]
       responses:
         '200':
           description: Rangkuman; field null bila belum pernah ada siklus
@@ -652,7 +652,7 @@ components:
       type: object
       required: [msg, data, meta]
       properties: { msg: { type: string }, data: { type: array }, meta: { $ref: '#/components/schemas/PageMeta' } }
-    WilayahRef: { type: object, required: [wilayah_id, nama], properties: { wilayah_id: { type: integer, minimum: 1, maximum: 5 }, nama: { type: string } } }
+    WilayahRef: { type: object, required: [wilayah_id, nama], properties: { wilayah_id: { type: integer, minimum: 1, maximum: 18 }, nama: { type: string } } }
     UserMini:
       type: object
       description: Penulis anonim tampil sebagai nama "Anonim"; user_id null kecuali untuk penulisnya sendiri

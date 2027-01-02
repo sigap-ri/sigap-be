@@ -69,11 +69,11 @@ describe('Report Management + Vote + Nearby', () => {
     expect(notif.body.data[0].judul).toBe('Seseorang mengomentari laporanmu');
   });
 
-  it('GPS kurang akurat, di luar Jakarta, kategori salah, foto rusak', async () => {
+  it('GPS kurang akurat, di luar wilayah layanan, kategori salah, foto rusak', async () => {
     const gps = await post(a, { accuracy_m: 150 }).expect(422);
     expectContract(gps, 'post', '/api/reports');
     expect(gps.body).toEqual({ msg: 'Lokasi GPS kurang akurat, coba di tempat terbuka', code: 'GPS_INACCURATE' });
-    expect((await post(a, { lat: -6.9, lng: 107.6 }).expect(422)).body.code).toBe('OUTSIDE_JAKARTA');
+    expect((await post(a, { lat: -7.8, lng: 110.37 }).expect(422)).body.code).toBe('OUTSIDE_JAKARTA');
     expect((await post(a, { kategori: 'banjir' }).expect(400)).body.msg).toBe('Kategori tidak valid');
     const rusak = await post(a).attach('images', Buffer.from('bukan gambar'), 'x.jpg').expect(400);
     expect(rusak.body.msg).toBe('File foto rusak atau bukan gambar');

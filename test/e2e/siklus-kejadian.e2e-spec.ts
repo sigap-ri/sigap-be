@@ -117,7 +117,7 @@ describe('Siklus AI (kontrak sigap-ai) + Kejadian + Peta + Summary', () => {
     expect(sum.body.data.kejadian[0].kronologi[0].waktu).toBe('12:10');
     const kosong = await t.http().get('/api/ai/summary?wilayah_id=1').set(v.auth).expect(200);
     expect(kosong.body.data).toMatchObject({ siklus_at: null, risk_level: null, kejadian: [], rekomendasi: null });
-    const bad = await t.http().get('/api/ai/summary?wilayah_id=9').set(v.auth).expect(400);
+    const bad = await t.http().get('/api/ai/summary?wilayah_id=99').set(v.auth).expect(400);
     expect(bad.body).toMatchObject({ msg: 'Wilayah tidak dikenal', code: 'VALIDATION_ERROR' });
 
     const map = await t.http().get('/api/map/kejadian?bbox=106.7,-6.4,106.9,-6.1').set(v.auth).expect(200);
